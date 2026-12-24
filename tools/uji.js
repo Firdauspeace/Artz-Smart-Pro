@@ -48,6 +48,10 @@ async function open(browser, embedded = page) {
     equal(await env.page.evaluate(() => window.messages[0]), 'PASS')
   }
   env.menu = async label => { await env.page.evaluate(l => [...document.querySelectorAll('#menus button')].find(b => b.dataset.label === l).click(), label) }
+  env.addPhotos = n => env.page.evaluate(async n => {
+    const c = new OffscreenCanvas(600, 400), x = c.getContext('2d'); x.fillStyle = '#b3342c'; x.fillRect(0, 0, 600, 400); const b = await c.convertToBlob({ type: 'image/jpeg' })
+    await add(Array.from({ length: n }, (_, i) => new File([b], `IMG_${String(i + 1).padStart(4, '0')}.jpg`, { type: 'image/jpeg' })))
+  }, n)
   await env.launch()
   return env
 }
@@ -119,6 +123,45 @@ const tests = {
       e.dialogs = said; await e.launch(); await e.version(current); await e.settled(); await e.page.waitForFunction(() => !document.querySelector('dialog[open]'))
     }
     equal(said.length, 2); said.forEach(m => has(m, 'Gagal.')); await e.selfTest()
+  },
+  'warna dan nama hamparan: ikut gambar, hamparan, undur dan fail .artz': async b => {
+    const e = await open(b), p = e.page; await e.version(current); await e.addPhotos(8); await p.click('#start')
+    const bw = () => p.evaluate(() => s.items.map(i => i.bw ? 1 : 0).join(''))
+    const colour = () => p.evaluate(async () => { const c = await createImageBitmap(await jpg(0)), k = new OffscreenCanvas(1, 1).getContext('2d'); [x, y, w, h] = rects(current(0), c.width, c.height)[0]; k.drawImage(c, -x - w / 2, -y - h / 2); const d = [...k.getImageData(0, 0, 1, 1).data].slice(0, 3); return Math.max(...d) - Math.min(...d) > 40 })
+    await p.evaluate(() => { $('dpi').value = 96 }); equal(await colour(), true)
+    await p.click('#bw'); equal(await bw(), '11110000'); equal(await colour(), false)
+    await p.evaluate(() => { sel = 1; refresh() }); await p.keyboard.press('b'); equal(await bw(), '10110000'); await p.click('#toneAll'); equal(await bw(), '00000000')
+    await p.selectOption('#look', 'Hangat'); equal(await p.evaluate(() => s.items[1].warm), 35); await p.click('#undo'); equal(await p.evaluate(() => s.items[1].warm || 0), 0)
+    await p.keyboard.press('F2'); await p.keyboard.type('Akad b'); await p.keyboard.press('Enter'); equal(await bw(), '00000000')
+    const names = () => p.evaluate(() => { if (s.names.length !== count()) throw Error('names'); return s.names.join('|') })
+    equal(await names(), 'Akad b|'); await p.evaluate(() => splitPage(0, 2)); equal(await names(), 'Akad b||'); await p.evaluate(() => mergePage(1)); equal(await names(), 'Akad b|')
+    await p.click('#plus'); equal(await names(), 'Akad b||'); await p.evaluate(async () => { sel = 0; setTone({ warm: 20 }, [s.items[0]]); await load(new File([project()], 'a.artz')) })
+    equal(await names(), 'Akad b||'); equal(await p.evaluate(() => s.items[0].warm), 20)
+    // Projek daripada versi lama tidak ada nama hamparan.
+    await p.evaluate(async () => { delete s.names; await load(new File([project()], 'lama.artz')) }); equal(await names(), '||'); equal(e.errors.join(), '')
+  },
+  'pilihan klien: senarai daripada gallery dipadankan dengan foto': async b => {
+    const e = await open(b), p = e.page; await e.version(current)
+    const files = ['IMG_0001.jpg', 'IMG_0012.JPG', 'IMG_0045.png', 'Ali & Siti-7.jpg']
+    const match = text => p.evaluate(([t, n]) => { const r = clientMatch(t, n); return r.hits.map(i => n[i]).join() + '/' + r.missing.join() }, [text, files])
+    equal(await match('IMG_0012.jpg, IMG_0045.jpg; IMG_0099.jpg'), 'IMG_0012.JPG,IMG_0045.png/IMG_0099.jpg')
+    equal(await match('No,Filename,Date\n1,"IMG_0012.CR3",2026-12-01 10:00'), 'IMG_0012.JPG/') // nombor baris bukan nama fail
+    equal(await match('1. IMG_0012\n2. IMG_0045'), 'IMG_0012.JPG,IMG_0045.png/'); equal(await match('12, 0045\n#7 99'), 'IMG_0012.JPG,IMG_0045.png,Ali & Siti-7.jpg/99')
+    await e.addPhotos(6); p.on('dialog', d => d.accept()); await p.click('#pickClient'); await p.fill('#clientList', '2 5 77'); await p.click('#clientHere')
+    has(await p.textContent('#helpContent'), '77'); await p.click('#helpClose'); equal(await p.evaluate(() => s.items.map(i => assets[i.id].name).join()), 'IMG_0002.jpg,IMG_0005.jpg')
+    await p.click('#start'); equal(await p.evaluate(() => assets.length), 6); await p.evaluate(async () => load(new File([project()], 'k.artz'))); equal(await p.evaluate(() => assets.map(a => +a.client).join('')), '010010'); equal(e.errors.join(), '')
+  },
+  'branding: kekal selepas ditutup, pada album, watermark hanya untuk semakan': async b => {
+    const e = await open(b), p = e.page; await e.version(current); await p.click('header strong'); await p.fill('#studioName', 'Studio Ali'); await p.selectOption('#studioPlace', '1')
+    const png = await p.evaluate(async () => { const c = new OffscreenCanvas(1500, 500); c.getContext('2d').fillRect(0, 0, 1500, 500); return [...new Uint8Array(await (await c.convertToBlob()).arrayBuffer())] })
+    await p.setInputFiles('#logoFile', { name: 'l.png', mimeType: 'image/png', buffer: Buffer.from(png) }); await p.waitForFunction(() => $('studioLogo').value); await p.click('#okPrefs')
+    const again = await e.launch(); await e.version(current); await again.evaluate(() => logoReady); equal(await again.textContent('#brandName'), 'Studio Ali'); equal(await again.evaluate(() => logo.width), 1000)
+    await e.addPhotos(8); await again.click('#start'); await again.evaluate(() => { s.names[1] = 'Sanding: A/B'; $('dpi').value = 96 })
+    equal(await again.evaluate(async () => { const size = async (...a) => (await jpg(...a)).size, sum = []; const place = v => { prefs.studioPlace = v }; for (const p of [0, 1]) { place('0'); const plain = await size(p); place('1'); sum.push(await size(p) !== plain) } sum.push(await size(0, -1, 'jpg', false, true) !== await size(0)); return sum.join() }), 'false,true,true')
+    await again.click('#export'); await again.selectOption('#purpose', { index: 1 }); equal(await again.inputValue('#outName'), 'Album saya - semakan'); await again.click('#cancelOut'); await again.click('#export')
+    equal(await again.evaluate(() => [$('purpose').selectedIndex, $('dpi').value, $('quality').value].join()), '0,300,95')
+    await again.selectOption('#dpi', '96'); const made = await again.evaluate(async () => { const all = []; exportDir = { name: 'x', getFileHandle: async (n, o) => { if (!o) throw Object.assign(Error(), { name: 'NotFoundError' }); all.push(n); return { createWritable: async () => ({ write() {}, close() {} }) } } }; await makeExport(); return all.join() })
+    equal(made, 'Album saya-001.jpg,Album saya-002-Sanding- A-B.jpg'); equal(e.errors.join(), '')
   },
   'EXE lebih baharu daripada kemas kini tersimpan: guna EXE': async b => {
     const e = await open(b); e.feed = feedOf('90.1.0', make('90.1.0')); await e.launch(); await e.ready('90.1.0')

@@ -1,4 +1,4 @@
-<!doctype html><html lang="ms"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="artz-version" content="2.5.0"><title>Artz Smart Pro</title>
+<!doctype html><html lang="ms"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="artz-version" content="2.6.0"><title>Artz Smart Pro</title>
 <script id="updater">
 // Kemas kini automatik. Halaman dalam EXE sentiasa dimuat dahulu; jika kemas kini yang lebih
 // baharu sudah dimuat turun, halaman itu diganti sebelum app bermula. Diuji oleh tools/uji.js.
@@ -263,7 +263,7 @@ window.artzUpdate=(booted=>{
 <div id="drop"><div id="empty">
 <svg width="214" height="140" viewBox="0 0 214 140"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#8dbaff"/><stop offset="1" stop-color="#f2f8ff"/></linearGradient><filter id="shadow" x="-50%" y="-50%" width="200%" height="220%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#16366c" flood-opacity=".18"/></filter></defs>
 <g filter="url(#shadow)"><g transform="rotate(-14 90 70)"><rect x="28" y="22" width="113" height="94" rx="6" fill="white"/><path fill="#b9d6ff" d="M35 29h99v73H35z"/><path fill="#447ff6" d="M35 82 66 50 107 102H35z"/></g><g transform="rotate(9 125 70)"><rect x="61" y="17" width="128" height="102" rx="6" fill="white"/><path fill="url(#sky)" d="M68 24h114v80H68z"/><circle fill="white" cx="150" cy="46" r="12"/><path fill="#588eff" d="M68 87 108 47 165 104H68z"/><path fill="#104cd4" d="M78 104 145 65 182 86V104z"/></g></g></svg>
-<h3>Seret gambar ke sini</h3><p>JPG, PNG atau WebP</p></div><div id="photos" hidden></div><button class="primary" id="pick">＋　Pilih gambar</button></div>
+<h3>Seret gambar ke sini</h3><p>JPG, PNG atau WebP</p></div><div id="photos" hidden></div><button class="primary" id="pick">＋　Pilih gambar</button><div id="ways"><button id="pickFolder">Import folder</button><button id="pickClient">♥ Pilihan klien</button></div></div>
 <input type="file" id="files" multiple accept="image/jpeg,image/png,image/webp" hidden><div id="msg" role="alert"></div></section>
 <section><h2><span>02</span> Tetapan album</h2>
 <label for="name">Nama album</label><input id="name" style="width:100%" value="Album saya" maxlength="80">
@@ -311,8 +311,9 @@ async function detectFaces(img){
 }
 
 let bodyModel
+const loadBody=()=>bodyModel??=unpack('persondata').then(b=>ort.InferenceSession.create(b,{executionProviders:['wasm']}))
 async function bodyBox(img){
- const model=await(bodyModel??=ort.InferenceSession.create(await unpack('persondata'),{executionProviders:['wasm']}))
+ const model=await loadBody()
  const N=224*224,scale=224/Math.max(img.width,img.height),w=img.width*scale,h=img.height*scale,x=(224-w)/2,y=(224-h)/2
  let c=new OffscreenCanvas(224,224),ctx=c.getContext('2d')
  ctx.fillStyle='#808080';ctx.fillRect(0,0,224,224);ctx.drawImage(img,x,y,w,h)
@@ -335,12 +336,13 @@ async function bodyBox(img){
 self.onmessage=async({data:{file,models,known}})=>{
  try{
   if(models)self.models=models
+  if(!file){try{await(detector??=initDetector());await loadBody()}catch{}return} // dihidupkan awal
   let img=await createImageBitmap(file),r=img.width/img.height,k=Math.min(1,900/Math.max(img.width,img.height))
   let c=new OffscreenCanvas(Math.max(1,Math.round(img.width*k)),Math.max(1,Math.round(img.height*k)))
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);img.close()
   let tiny=new OffscreenCanvas(Math.max(1,Math.round(200*Math.min(1,r))),Math.max(1,Math.round(200*Math.min(1,1/r))))
   tiny.getContext('2d').drawImage(c,0,0,tiny.width,tiny.height)
-  let preview=c.convertToBlob({type:'image/webp',quality:.86}),thumb=tiny.convertToBlob({type:'image/jpeg',quality:.76})
+  let preview=c.convertToBlob(file.type==='image/jpeg'?{type:'image/jpeg',quality:.9}:{type:'image/webp',quality:.86}),thumb=tiny.convertToBlob({type:'image/jpeg',quality:.76})
   let faces=known?known.faces:await detectFaces(c),body=null,issue=detectorError
   try{body=known?known.body:await bodyBox(c)}catch(e){issue=String(e)}
   self.postMessage({r,faces,body,issue,preview:await preview,thumb:new FileReaderSync().readAsDataURL(await thumb)})
@@ -429,17 +431,18 @@ aside,#film{background:white;padding:16px;overflow:auto;border:1px solid #e5e9f2
 <div id="bar" hidden><button id="back">← Projek</button><button id="undo">↶ Undur</button><select id="mix"><option value="">Shuffle</option><option value="local">Gambar semasa</option><option value="all">Semua gambar</option><option value="tpl">Templat semasa</option></select><button id="preview">Pratonton</button><button id="save">Simpan projek</button><button class="primary" id="export">Eksport ↓</button></div>
 <div id="studio" hidden><div id="workspace">
 <aside><h2>Templat <span id="tplCount">200</span></h2><select id="mode"><option>Album</option><option>Kolaj</option></select><select id="filter"></select><button id="smart" class="on">✦ Susun pintar</button><small>Templat dengan bilangan gambar berbeza menyusun semula halaman.</small><div id="personal"></div><div id="gallery"></div></aside>
-<div id="desk"><div id="caption"></div><div id="stage"><canvas id="art"></canvas><div id="assist"></div><div id="handles" hidden></div></div><div id="nav" class="row"><button id="collage" class="on">Collage</button><button id="random" class="primary">⤨ Shuffle</button><button id="tplToggle">Templat</button><button id="up" title="Sebelumnya">↑</button><select id="action" aria-label="Fungsi anak panah"><option>Susun atur</option><option>Posisi gambar</option></select><button id="down" title="Seterusnya">↓</button><small id="index"></small><button id="prev">←</button><b id="page"></b><button id="next">→</button><button class="primary" id="plus">＋ Hamparan</button><button id="minus">Buang kosong</button></div></div>
-<aside><h2 id="details"></h2><small id="measure"></small><label><input type="checkbox" checked id="protect"> Shuffle · Lindungi wajah</label><small id="faceReport"></small><button id="safeShuffle" class="on" title="Susun semula hamparan ini menggunakan foto asal tanpa crop, putaran, teks atau kesan.">Shuffle Selamat</button><small>Foto penuh tanpa suntingan · 5 mm dari lipatan</small><button class="primary" id="autoAI">✦ Auto AI · Semua</button><label><input id="snap" type="checkbox" checked> Auto Snap</label><small>Ctrl / Shift + klik untuk pilih bingkai. Tahan Space untuk abaikan snap.</small><button id="spaceX">Samakan jarak ↔</button><button id="spaceY">Samakan jarak ↕</button><button id="saveLayout" class="on">＋ Simpan templat</button><button id="myLayouts">Templat saya</button><button id="resize">Saiz album</button><button id="out">Keluarkan gambar</button><hr><h2>Tetapan</h2><label for="margin">Margin <output id="mo"></output></label><input type="range" id="margin" max="12" step=".25"><label for="gap">Jarak <output id="go"></output></label><input type="range" id="gap" max="6" step=".25">
+<div id="desk"><div id="head"><div id="caption"></div><input id="spreadName" maxlength="60" autocomplete="off" title="Nama hamparan · F2"></div><div id="stage"><canvas id="art"></canvas><div id="assist"></div><div id="handles" hidden></div></div><div id="nav" class="row"><button id="collage" class="on">Collage</button><button id="random" class="primary">⤨ Shuffle</button><button id="tplToggle">Templat</button><button id="bw" title="B">Hitam putih</button><button id="up" title="Sebelumnya">↑</button><select id="action" aria-label="Fungsi anak panah"><option>Susun atur</option><option>Posisi gambar</option></select><button id="down" title="Seterusnya">↓</button><small id="index"></small><button id="prev">←</button><b id="page"></b><button id="next">→</button><button class="primary" id="plus">＋ Hamparan</button><button id="minus">Buang kosong</button></div></div>
+<aside><h2 id="details"></h2><small id="measure"></small><details id="toneBox" open><summary>Laras warna · <span id="toneFor"></span></summary><div class="row"><select id="look" aria-label="Gaya warna"></select><button id="saveLook" title="Simpan sebagai gaya sendiri">＋</button><button id="dropLook" title="Padam gaya ini">×</button></div><div id="toneSliders"></div><div class="row"><button id="tonePage">Guna pada hamparan</button><button id="toneAll">Guna pada semua</button></div></details><label><input type="checkbox" checked id="protect"> Shuffle · Lindungi wajah</label><small id="faceReport"></small><button id="safeShuffle" class="on" title="Susun semula hamparan ini menggunakan foto asal tanpa crop, putaran, teks atau kesan.">Shuffle Selamat</button><small>Foto penuh tanpa suntingan · 5 mm dari lipatan</small><button class="primary" id="autoAI">✦ Auto AI · Semua</button><label><input id="snap" type="checkbox" checked> Auto Snap</label><small>Ctrl / Shift + klik untuk pilih bingkai. Tahan Space untuk abaikan snap.</small><button id="spaceX">Samakan jarak ↔</button><button id="spaceY">Samakan jarak ↕</button><button id="saveLayout" class="on">＋ Simpan templat</button><button id="myLayouts">Templat saya</button><button id="resize">Saiz album</button><button id="out">Keluarkan gambar</button><hr><h2>Tetapan</h2><label for="margin">Margin <output id="mo"></output></label><input type="range" id="margin" max="12" step=".25"><label for="gap">Jarak <output id="go"></output></label><input type="range" id="gap" max="6" step=".25">
 <label>Latar belakang　<input type="color" id="bg"></label><label><input type="checkbox" id="guide"> Panduan cetak</label><small>Merah · garisan potong<br>Biru · zon selamat</small><hr>
 <b id="which">Pilih gambar</b><label>Zum <output id="zo"></output></label><input type="range" min="1" max="4" step=".01" id="zoom">
 <div id="inlineTools" hidden><button id="panMode">Alih gambar dalam bingkai</button><button id="finishFrame" class="primary">Selesai</button></div><button id="customCrop">Crop &amp; Laras</button><button id="lock">Kunci gambar</button><button id="fit">Muat sepenuhnya</button><button id="auto">Auto Crop</button><small>Seret dalam bingkai untuk mengalih gambar. Klik dua bingkai untuk bertukar tempat. Kunci melindungi gambar semasa Shuffle.</small></aside></div>
-<div id="sideGrip" role="separator" aria-orientation="vertical" tabindex="0" title="Seret untuk mengubah lebar tetapan"></div><div id="film"><div id="grip" tabindex="0" role="separator" title="Seret untuk melaras tinggi panel"></div><div id="activeStrip"></div><div class="row"><button id="importMore">＋ Import</button><input hidden type="file" id="more" multiple accept="image/jpeg,image/png,image/webp"><button id="selectedCount" title="Klik untuk kosongkan pilihan">Ctrl / Shift</button><b id="countAll"></b><select hidden id="category"></select><select id="usage" aria-label="Tapis gambar"><option>Semua</option><option>Belum digunakan</option><option>Digunakan</option></select><input id="thumbSize" type="range" min="42" max="180" value="70" aria-label="Saiz gambar kecil" title="Saiz gambar kecil"><small id="status"></small></div><div id="strip"></div></div></div>
+<div id="sideGrip" role="separator" aria-orientation="vertical" tabindex="0" title="Seret untuk mengubah lebar tetapan"></div><div id="film"><div id="grip" tabindex="0" role="separator" title="Seret untuk melaras tinggi panel"></div><div id="activeStrip"></div><div class="row"><button id="importMore">＋ Import</button><button id="moreClient">♥ Klien</button><input hidden type="file" id="more" multiple accept="image/jpeg,image/png,image/webp"><button id="selectedCount" title="Klik untuk kosongkan pilihan">Ctrl / Shift</button><b id="countAll"></b><select hidden id="category"></select><select id="usage" aria-label="Tapis gambar"><option>Semua</option><option>Belum digunakan</option><option>Digunakan</option><option>♥ Pilihan klien</option></select><input id="thumbSize" type="range" min="42" max="180" value="70" aria-label="Saiz gambar kecil" title="Saiz gambar kecil"><small id="status"></small></div><div id="strip"></div></div></div>
 <dialog id="modal"><button style="float:right" id="close">Tutup ×</button><h2 id="heading"></h2><div id="choices">
 <div class="row"><label>Nama fail<input id="outName" maxlength="90"></label><label>Folder eksport<button id="pathBtn">Pilih folder</button></label></div>
 <small id="destLabel">Muat turun pelayar</small>
 <div id="printCols">
-<section><b>Eksport untuk cetakan</b>
+<section><b>Eksport</b>
+<label>Tujuan<select id="purpose"><option>Cetakan</option><option>Semakan klien · galeri online</option></select></label>
 <label>Format<select id="kindOut"><option value="jpg">JPG</option><option value="png">PNG</option><option value="pdf">PDF</option><option value="zip">JPG · ZIP</option></select></label>
 <label>Profil warna<select id="profile"><option>sRGB</option><option>Grayscale · sRGB</option></select></label>
 <label>Resolusi · DPI<select id="dpi"><option>300</option><option>240</option><option>200</option><option>150</option><option>96</option></select></label>
@@ -532,6 +535,10 @@ body.edit{grid-template-rows:29px 62px minmax(0,1fr)}
 <dialog id="cropDialog"><h2>Crop &amp; Laras</h2><div id="cropGrid"><div id="cropArea"><canvas id="cropCanvas"></canvas></div>
 <div><small>Seret gambar untuk alih. Seret bucu atau gunakan roda tetikus untuk zum.</small><div id="cropSliders"></div><label>Warna bingkai<input id="ink" type="color"></label><label>Teks pada gambar<input id="captionText" maxlength="100" placeholder="Pilihan"></label></div></div>
 <footer><button id="resetCrop">Set semula</button><button id="cancelCrop">Batal</button><button class="primary" id="applyCrop">Gunakan</button></footer></dialog>
+<dialog id="clientBox"><h2>Pilihan klien</h2><p>Tampal senarai nama fail daripada client gallery anda, atau buka fail CSV / TXT yang dimuat turun daripadanya. Nombor sahaja pun boleh.</p>
+<textarea id="clientList" rows="8" spellcheck="false" placeholder="IMG_0012.jpg, IMG_0045.jpg"></textarea>
+<div class="row"><button id="clientOpen">Buka CSV / TXT</button><small id="clientCount"></small><input type="file" id="clientFile" accept=".csv,.txt,text/csv,text/plain" hidden><input type="file" id="clientDir" webkitdirectory multiple hidden></div>
+<footer><button id="clientClose">Batal</button><button id="clientHere">Cari dalam gambar sedia ada</button><button class="primary" id="clientFolder">Cari dalam folder gambar asal</button></footer></dialog>
 <dialog id="helpBox"><h2 id="helpTitle"></h2><div id="helpContent"></div><footer><button id="helpClose">Tutup</button></footer></dialog>
 <style>
 #handles{position:absolute;z-index:2;outline:2px solid #ffcf19;cursor:move;touch-action:none;user-select:none}
@@ -563,12 +570,17 @@ body.edit{grid-template-rows:29px 62px minmax(0,1fr)}
 #film #usage:focus{outline:2px solid #76a6ff}#gallery svg{background:#f3f6fb}
 </style><style>#gallery button rect{fill:#adbed6}#gallery button.on rect{fill:#4282ff}#studio #usage option{color:#162336;background:white}</style><dialog id="prefs"><h2>Tetapan</h2>
 <label>Bahasa / Language<select id="language"><option value="ms">Bahasa Melayu</option><option value="en">English</option></select></label>
-<div id="prefTabs"><button>Umum</button><button>Interaksi</button><button>Inspektor</button><button>Kualiti imej</button><button>Prestasi</button><button>Lain-lain</button></div>
+<div id="prefTabs"><button>Umum</button><button>Studio</button><button>Interaksi</button><button>Inspektor</button><button>Kualiti imej</button><button>Prestasi</button><button>Lain-lain</button></div>
 <div class="prefPane"><b>Folder projek lalai</b><div class="row"><small id="projectDir">Muat turun pelayar</small><button id="chooseProject">Pilih folder</button></div><small>Folder pilihan aktif untuk sesi ini.</small>
 <label><input type="checkbox" id="repeat" checked> Benarkan gambar digunakan berulang kali</label>
 <label><input type="checkbox" id="categories" checked> Kumpulkan import mengikut folder</label>
 <button id="folderImport">Import folder</button><input type="file" hidden webkitdirectory multiple id="dirFiles">
 <label><input type="checkbox" id="afterExport"> Papar senarai fail selepas eksport</label></div>
+<div class="prefPane"><div class="row"><label>Nama studio<input id="studioName" maxlength="60"></label><label>Telefon / Instagram<input id="studioContact" maxlength="80"></label></div>
+<div class="row" id="logoRow"><img id="logoShow" alt="" hidden><button id="logoPick">Pilih logo</button><button id="logoDrop">Buang logo</button><input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden><input type="hidden" id="studioLogo"></div>
+<div class="row"><label>Letak pada album<select id="studioPlace"><option value="0">Tiada</option><option value="1">Hamparan terakhir</option><option value="2">Semua hamparan</option></select></label><label>Kedudukan<select id="studioCorner"><option value="r">Bawah kanan</option><option value="c">Bawah tengah</option><option value="l">Bawah kiri</option><option value="m">Tengah halaman</option></select></label></div>
+<div class="row"><label>Saiz<input type="range" id="studioSize" min="6" max="60"></label><label>Warna teks <input type="color" id="studioInk"></label></div>
+<small>Nama dan logo juga dipaparkan di bahagian atas app dan pada salinan semakan klien.</small></div>
 <div class="prefPane"><label><input type="checkbox" id="prefSnap" checked> Auto Snap</label><label><input type="checkbox" id="prefProtect" checked> Lindungi wajah semasa Shuffle</label></div>
 <div class="prefPane"><label><input type="checkbox" id="prefGuide"> Paparkan panduan cetak</label><button id="specs">Saiz album</button></div>
 <div class="prefPane"><label>Kualiti JPG <input type="range" id="prefQuality" min="35" max="100" value="95"><output id="prefQ"></output></label></div>
@@ -589,6 +601,15 @@ body.edit{grid-template-rows:29px 62px minmax(0,1fr)}
 #menus #totals{margin-left:8px}
 #menus #updateReady{width:auto;margin-left:10px;background:#165cf5;color:white;font-weight:600}#menus #updateReady:hover{background:#104bd1}
 #menus{overflow:visible}#menus #preferences:hover{background:#cfe0ff}
+#ways{display:flex;gap:8px;justify-content:center;margin-top:9px}#ways button{font-size:13px;padding:8px 13px}#photos em+i,#strip b u{color:#ff5c86;text-decoration:none;font-style:normal}#photos i{position:absolute;left:4px;bottom:3px}
+#head{display:flex;gap:10px;align-items:center;justify-content:center;min-width:0}#head #caption{flex:0 1 auto}
+#spreadName{width:230px;padding:4px 9px;font-size:13px;font-weight:600;border:1px solid #aeb7c5;border-radius:7px;background:#ffffff8c;color:#111722}#spreadName:focus{background:#fff;outline:2px solid #165cf5}#spreadName::placeholder{font-weight:400;color:#4a5568}
+#activeStrip .pg{max-width:calc(100% - 4px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#toneBox{margin:12px 0 4px;padding:9px 11px;background:#f3f6fc;border-radius:10px}#toneBox summary{cursor:pointer;font-size:13px;font-weight:600}#toneBox .row{gap:6px}#toneBox .row>*{min-width:0}#toneBox #look{flex:1}#studio #saveLook,#studio #dropLook{flex:none;width:34px}#studio #toneBox .row button{white-space:normal;font-size:12px}#studio #toneBox label{margin:6px 0 0;font-size:12px}#studio #toneBox input{margin:0;padding:0;height:20px}#toneBox .row{margin:7px 0 0}
+#bw:before{content:'';display:inline-block;width:11px;height:11px;margin-right:7px;vertical-align:-1px;border:1.5px solid currentColor;border-radius:50%;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}#studio #bw.on{background:#111722;color:#fff;border-color:#111722}#studio #moreClient{padding:3px 8px;background:#34445b;color:white;border:0}
+#clientBox{width:620px}#clientBox p{color:#434e61;font-size:14px;line-height:1.5}#clientList{width:100%;box-sizing:border-box;font:13px Consolas,monospace;padding:10px;border:1px solid #cbd4e2;border-radius:9px;resize:vertical}#clientBox footer{display:flex;flex-wrap:wrap;justify-content:flex-end}#clientBox #clientClose{margin-right:auto}
+#logoRow{margin:10px 0}#logoRow button{flex:none}#logoShow{max-width:150px;height:46px;object-fit:contain;background:#d5dbe5;border-radius:7px;padding:4px}#prefs input[type=text],#prefs input:not([type]){width:100%;box-sizing:border-box;margin-top:5px}
+#studioSize{display:block;width:100%}#brandLogo{height:38px;max-width:150px;object-fit:contain}#brandName{max-width:270px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:680px){#menus #preferences{font-size:0}#menus #preferences:after{content:'⚙';font-size:15px}}
 </style>
 <script>
@@ -671,7 +692,8 @@ function smart(p,arrange=true){
  }
  s.tpl[p]=chosen.t.id;s.items.splice(start,n,...chosen.order)
 }
-function regroup(){s.tpl=[];s.lens=partition(s.items.length,s.n);s.page=0;for(let p=0;p<count();p++)smart(p,false)}
+const spreadNames=(lens,names)=>lens.map((_,i)=>typeof names?.[i]==='string'?names[i].slice(0,60):'')
+function regroup(){s.tpl=[];s.lens=partition(s.items.length,s.n);s.names=spreadNames(s.lens,s.names);s.page=0;for(let p=0;p<count();p++)smart(p,false)}
 let redo=[],tplFilter=0,buffer=[],tool="Selection Tool"
 function remember(){redo=[];undo.push(structuredClone(s));if(undo.length>35)undo.shift();dirty=true;$('undo').disabled=false}
 function info(t){$('status').textContent=t}
@@ -692,6 +714,71 @@ function gallery(){
  b.onclick=()=>{remember();if(t.n!==len()){s.n=t.n;regroup()}if(len()===t.n)s.tpl[s.page]=t.id;sel=-1;refresh()}
  box.append(b)
  }if(!box.children.length)box.textContent="Tiada templat sepadan untuk saiz ini."}
+// Warna: disimpan pada setiap gambar sebagai bw, bright, contrast, sat, warm (-100 hingga 100). Foto asal tidak disentuh.
+const tones=[['bright','Kecerahan'],['contrast','Kontras'],['sat','Ketepuan'],['warm','Suhu']],plain={bw:false,bright:0,contrast:0,sat:0,warm:0}
+const looks=[['Asal',{}],['Hitam putih',{bw:true}],['Hitam putih kontras',{bw:true,contrast:35}],['Hitam putih lembut',{bw:true,bright:12,contrast:-20}],['Hangat',{warm:35,sat:6}],['Sejuk',{warm:-35}],['Cerah lapang',{bright:20,contrast:-12,sat:-8}],['Terang garang',{contrast:30,sat:25}]].map(([name,v])=>({name,v:{...plain,...v}}))
+const toneOf=p=>Object.fromEntries(Object.keys(plain).map(k=>[k,k==='bw'?p[k]===true:clamp(Math.round(p[k])||0,-100,100)]))
+let looksMine=[]
+try{looksMine=JSON.parse(localStorage.getItem('artz-looks-v1')||'[]').filter(o=>o&&typeof o.name==='string'&&o.v).map(o=>({name:o.name,v:toneOf(o.v)}))}catch{}
+const warmDefs=document.createElementNS('http://www.w3.org/2000/svg','svg')
+warmDefs.style.cssText='position:absolute;width:0;height:0';document.body.append(warmDefs)
+function warmFilter(v){
+ let id='warm'+v
+ if(!$(id))warmDefs.insertAdjacentHTML('beforeend','<filter id="'+id+'" color-interpolation-filters="sRGB"><feColorMatrix values="'+(1+v*.0022)+' 0 0 0 0 0 '+(1+v*.0003)+' 0 0 0 0 0 '+(1-v*.0026)+' 0 0 0 0 0 1 0"/></filter>')
+ return 'url(#'+id+')'
+}
+function tone(p){
+ let t=toneOf(p),f=[]
+ if(t.warm)f.push(warmFilter(t.warm))
+ if(t.bright)f.push('brightness('+(1+t.bright/200)+')')
+ if(t.contrast)f.push('contrast('+(1+t.contrast/200)+')')
+ if(t.bw)f.push('grayscale(1)');else if(t.sat)f.push('saturate('+(1+t.sat/100)+')')
+ return f.join(' ')||'none'
+}
+// Gambar yang dipilih, atau seluruh hamparan jika tiada yang dipilih.
+function toneItems(){
+ if(editing&&group.length)return group.map(j=>s.items[base()+j])
+ return sel>=0?[s.items[sel]]:s.items.slice(base(),base()+len())
+}
+function showTone(){
+ let list=toneItems(),t=toneOf(list[0]||{}),key=JSON.stringify(t)
+ $('toneFor').textContent=sel>=0?(editing&&group.length>1?group.length+' gambar':'Gambar '+(sel-base()+1)):'hamparan ini'
+ for(let [k] of tones){$(k).value=t[k];$('o'+k).textContent=t[k]>0?'+'+t[k]:t[k];$(k).disabled=!list.length||k==='sat'&&t.bw}
+ $('look').value=[...looks,...looksMine].find(o=>JSON.stringify(o.v)===key)?.name||''
+ $('dropLook').disabled=!looksMine.some(o=>o.name===$('look').value)
+ for(let id of ['look','saveLook','tonePage','toneAll','bw'])$(id).disabled=!list.length
+ $('bw').classList.toggle('on',!!list.length&&list.every(p=>p.bw))
+}
+function setTone(v,list=toneItems()){
+ if(!list.length)return
+ remember();for(let p of list)Object.assign(p,v)
+ controls();showSpread();draw()
+}
+function listLooks(){
+ $('look').replaceChildren(new Option('Pilih gaya…',''),...looks.map(o=>new Option(o.name,o.name)))
+ $('look').options[0].disabled=true
+ if(looksMine.length){let g=document.createElement('optgroup');g.label=tr('Gaya saya');g.append(...looksMine.map(o=>new Option(o.name,o.name)));$('look').append(g)}
+}
+for(let [k,label] of tones){
+ let l=document.createElement('label'),sliding=false
+ l.innerHTML=label+'<output id="o'+k+'"></output><input type="range" min="-100" max="100" id="'+k+'" title="Klik dua kali untuk set semula">';$('toneSliders').append(l)
+ $(k).oninput=e=>{if(!sliding)remember();sliding=true;for(let p of toneItems())p[k]=+e.target.value;controls();draw()}
+ $(k).onchange=()=>{sliding=false;showSpread()}
+ $(k).ondblclick=()=>setTone({[k]:0})
+}
+$('look').onchange=()=>{setTone({...[...looks,...looksMine].find(o=>o.name===$('look').value).v});$('look').blur()}
+function toggleBW(){let list=toneItems();setTone({bw:!list.every(p=>p.bw)})}
+click('bw',toggleBW)
+function copyTone(list){let t=toneOf(toneItems()[0]);setTone(t,list);info('Laras warna digunakan pada '+list.length+' gambar · Undur untuk kembali')}
+click('tonePage',()=>copyTone(s.items.slice(base(),base()+len())));click('toneAll',()=>copyTone(s.items))
+function storeLooks(){listLooks();showTone();try{localStorage.setItem('artz-looks-v1',JSON.stringify(looksMine))}catch{info('Storan tidak tersedia. Gaya hanya dalam sesi ini.')}}
+click('saveLook',()=>{
+ let name=prompt('Nama gaya')?.trim().slice(0,40);if(!name)return
+ if(looks.some(o=>o.name.toLowerCase()===name.toLowerCase()))return info('Nama ini sudah digunakan.')
+ if(looksMine.some(o=>o.name===name)&&!confirm('Gantikan gaya '+name+'?'))return
+ let v=toneOf(toneItems()[0]);looksMine=[...looksMine.filter(o=>o.name!==name),{name,v}];info('Gaya disimpan · '+name);storeLooks()
+})
+click('dropLook',()=>{let name=$('look').value;if(confirm('Padam gaya '+name+'?')){looksMine=looksMine.filter(o=>o.name!==name);storeLooks()}})
 function shuffle(mode){
  if(!mode)return
  $('mix').value=''
@@ -800,23 +887,34 @@ async function asset(file,name){
 }
 const workers=[], models23={}
 let codeURL
-async function processPhoto(file,name,index,known){
- try{
+// PC dengan RAM kurang 8 GB kekal dua supaya tidak sesak.
+const workerCount=clamp(navigator.hardwareConcurrency||4,2,(navigator.deviceMemory||8)<8?2:4)
+function startWorker(index){
+ if(workers[index])return workers[index]
  if(!codeURL){
   let runtime=[...document.scripts].find(s=>s.textContent.includes('ONNX Runtime Web v')&&s.textContent.startsWith('/*!')).textContent
   codeURL=URL.createObjectURL(new Blob([runtime,'\n',document.getElementById('worker23').textContent],{type:'text/javascript'}))
   for(let id of ['ortdata','yunetdata','persondata'])models23[id]=document.getElementById(id).textContent
  }
- let init=!workers[index],w=workers[index]??=new Worker(codeURL)
+ let w=workers[index]=new Worker(codeURL)
+ w.onerror=()=>{if(workers[index]===w)workers[index]=null} // gagal semasa dihidupkan awal: import mulakan yang baharu
+ w.postMessage({models:models23});return w
+}
+// Model mengambil beberapa saat untuk dibuka, jadi mulakan semasa pengguna masih memilih fail.
+function warmUp(){try{for(let i=0;i<workerCount;i++)startWorker(i)}catch(err){console.warn(err)}}
+async function processPhoto(file,name,index,known){
+ try{
+ let w=startWorker(index)
  let result=await new Promise((resolve,reject)=>{
   w.onerror=e=>{w.terminate();workers[index]=null;reject(Error(e.message))}
   w.onmessage=e=>e.data.error?reject(Error(e.data.error)):resolve(e.data)
-  w.postMessage({file,known,models:init?models23:null})
+  w.postMessage({file,known})
  })
  if(result.issue)detectorError=result.issue
  return {...result,file,name,category:file.webkitRelativePath?.split('/').slice(0,-1).join('/')||''}
  }catch(err){console.warn(err);return asset(file,name)}
 }
+let batches=0
 async function batch23(inputs){
  let next=0,done=0,results=[]
  async function loop(index){
@@ -826,7 +924,9 @@ async function batch23(inputs){
    $('wait').textContent='Import '+(++done)+' / '+inputs.length
   }
  }
- await Promise.all([loop(0),loop(1)])
+ batches++
+ await Promise.all(Array.from({length:Math.min(workerCount,inputs.length)},(_,i)=>loop(i)))
+ if(!--batches)workers.splice(2).forEach(w=>w?.terminate()) // lepaskan RAM
  return results
 }
 function subject(a){
@@ -896,7 +996,7 @@ function paint(ctx,p,b,img){
  let [x,y,w,h]=b,[X,Y,W,H]=placement(p,b),unit=Math.min(w,h)/100
  ctx.save();ctx.globalAlpha*=(p.opacity??100)/100
  ctx.translate(x+w/2,y+h/2);ctx.rotate((p.angle||0)*Math.PI/180)
- let [l,t,sw,sh]=sourceBox(p);ctx.drawImage(img,l*img.width,t*img.height,sw*img.width,sh*img.height,X-x-w/2,Y-y-h/2,W,H);ctx.restore()
+ let [l,t,sw,sh]=sourceBox(p);ctx.filter=tone(p);ctx.drawImage(img,l*img.width,t*img.height,sw*img.width,sh*img.height,X-x-w/2,Y-y-h/2,W,H);ctx.restore()
  let border=p.border??(s.mode?2.1:0)
  if(border){ctx.strokeStyle=p.ink||(s.mode?'#ffffff':'#111111');ctx.lineWidth=border*unit*2;ctx.strokeRect(...b)
  if(s.mode&&p.border==null){ctx.strokeStyle='#233a5c66';ctx.lineWidth=.54*unit;ctx.strokeRect(...b);ctx.lineWidth=.18*unit;let edge=border*unit;ctx.strokeRect(x+edge,y+edge,w-2*edge,h-2*edge)}}
@@ -951,6 +1051,7 @@ async function draw(book=false){
  if(!book&&slideDir){let dir=slideDir;slideDir=0;c.getAnimations().forEach(a=>a.cancel());if(prefs.motionOn&&!matchMedia('(prefers-reduced-motion: reduce)').matches)c.animate([{transform:'translateX('+dir*8+'%)',opacity:.16},{transform:'translateX(0)',opacity:1}],{duration:290,easing:'cubic-bezier(.18,.7,.23,1)'})}
  if(!book)motion={page:p,w:W,h:H,positions}
  if(t<1){requestAnimationFrame(frame);return}
+ sign(ctx,W,H,p)
  if(leaves(p)===2){
  let g=ctx.createLinearGradient(.485*W,0,.515*W,0);g.addColorStop(0,'#0000');g.addColorStop(.5,'#0003');g.addColorStop(1,'#0000');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)
  }
@@ -974,7 +1075,7 @@ function controls(){
  $('which').textContent=p?'Gambar '+(sel+1):'Pilih gambar'
  $('lock').textContent=p?.lock?'Buka kunci':'Kunci gambar';$('fit').textContent=p?.fit?'Isi bingkai':'Muat sepenuhnya'
  $('zoom').value=p?.z||1;$('zo').textContent=Math.round($('zoom').value*100)+'%'
- $('mo').textContent=s.margin+'%';$('go').textContent=s.gap+'%'
+ showTone();$('mo').textContent=s.margin+'%';$('go').textContent=s.gap+'%'
 }
 function refresh(){
  stopFrame();clearTimeout(swapTimer);
@@ -985,6 +1086,7 @@ function refresh(){
  let first=1,total=0
  for(let p=0;p<count();p++){if(p<s.page)first+=leaves(p);total+=leaves(p)}
  $('page').textContent=(s.mode?'Kolaj ':'Halaman ')+first+(leaves()===2?'–'+(first+1):'')+' / '+total
+ $('spreadName').value=s.names[s.page];$('spreadName').placeholder=tr('Namakan hamparan ini…')
  $('collage').textContent=s.mode?'Kembali ke Album':'Collage'
  $('tplCount').textContent=lib[s.mode].filter(t=>allowed(t)).length
  $('prev').disabled=!s.page;$('next').disabled=s.page===count()-1
@@ -995,7 +1097,7 @@ function refresh(){
  let i=used.get(id),b=document.createElement('button')
  b.className=i===sel?'on':i==null?'':owner(i)===s.page?'here':'used'
  b.title=a.name+' · '+(i==null?'Tambah ke halaman':('Digunakan di '+(owner(i)+1)))
- b.innerHTML='<img draggable="false" loading="lazy" src="'+a.thumb+'"><b>'+(id+1)+(i==null?' ＋':' ✓')+'</b>'
+ b.innerHTML='<img draggable="false" loading="lazy" src="'+a.thumb+'"><b>'+(a.client?'<u>♥</u> ':'')+(id+1)+(i==null?' ＋':' ✓')+'</b>'
  b.onclick=e=>pickAsset(e,id);b.ondblclick=()=>{clearPick();if(i==null)insert(id);startFrame(s.items.findIndex(x=>x.id===id))}
  draggable(b,id,'library');strip.append(b)
  })
@@ -1029,6 +1131,13 @@ for(let id of ['zoom','margin','gap','bg']){
  controls();draw()}
  $(id).onchange=()=>{active=false;if(id==='gap'||id==='margin')gallery()}
 }
+{
+ let naming=false,input=$('spreadName')
+ input.oninput=()=>{if(!naming)remember();naming=true;s.names[s.page]=input.value}
+ input.onchange=()=>{naming=false;showSpread()}
+ input.onblur=()=>naming=false
+ input.onkeydown=e=>{if(e.key==='Enter'||e.key==='Escape')input.blur()}
+}
 $('guide').onchange=()=>draw()
 const art=$('art')
 function hit(e){let b=art.getBoundingClientRect(),x=(e.clientX-b.left)*art.width/b.width,y=(e.clientY-b.top)*art.height/b.height
@@ -1054,11 +1163,11 @@ art.onpointerup=e=>{if(!drag)return
  }else refresh();drag=null}
 art.onpointercancel=()=>drag=null
 new ResizeObserver(()=>{if(!$('modal').open)draw()}).observe($('stage'))
-function summary(){$('summary').textContent=assets.length+' gambar · '+Math.ceil(assets.length/+$('qty').value)+($('kind').selectedIndex?' kolaj':' hamparan')}
+function summary(){let n=s.items.length||assets.length;$('summary').textContent=n+' gambar · '+Math.ceil(n/+$('qty').value)+($('kind').selectedIndex?' kolaj':' hamparan')}
 $('qty').onchange=$('kind').onchange=summary
 function thumbs(){
  let box=$('photos');box.replaceChildren();box.hidden=!assets.length;$('empty').hidden=!!assets.length;$('pick').textContent=assets.length?'＋ Tambah gambar':'＋ Pilih gambar'
- assets.forEach((a,i)=>{let b=document.createElement('button');b.innerHTML='<img loading="lazy" src="'+a.thumb+'"><em>×</em>';b.title='Keluarkan '+a.name;b.onclick=()=>{let id=assets.indexOf(a);assets.splice(id,1);s.items=s.items.filter(p=>p.id!==id);s.items.forEach(p=>{if(p.id>id)p.id--});s.tpl=[];thumbs()};box.append(b)})
+ assets.forEach((a,i)=>{let b=document.createElement('button');b.innerHTML='<img loading="lazy" src="'+a.thumb+'"><em>×</em>'+(a.client?'<i>♥</i>':'');b.title='Keluarkan '+a.name;b.onclick=()=>{let id=assets.indexOf(a);assets.splice(id,1);s.items=s.items.filter(p=>p.id!==id);s.items.forEach(p=>{if(p.id>id)p.id--});s.tpl=[];thumbs()};box.append(b)})
  summary()
 }
 async function busy(fn){let d=$('wait');d.textContent='Memproses…';d.oncancel=e=>e.preventDefault();d.showModal()
@@ -1072,10 +1181,35 @@ async function add(files){
  $('msg').textContent=bad?bad+' fail tidak dapat dibuka.':'';thumbs();dirty=true
 }
 click('pick',()=>$('files').click())
+document.addEventListener('dragenter',warmUp,{once:true})
+for(let id of ['files','more','dirFiles','clientDir'])$(id).addEventListener('click',warmUp)
 $('files').onchange=e=>{let files=[...e.target.files];e.target.value='';busy(()=>add(files))}
 $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')}
 $('drop').ondragleave=()=>$('drop').classList.remove('over')
-$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');let files=[...e.dataTransfer.files];busy(()=>add(files))}
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');let files=dropped(e.dataTransfer);busy(async()=>add(await files))}
+const isPhoto=f=>/^image\/(jpeg|webp|png)$/.test(f.type),byName=(a,b)=>(a.webkitRelativePath||a.name).localeCompare(b.webkitRelativePath||b.name,undefined,{numeric:true})
+// Fail dan folder yang diseret masuk, termasuk folder di dalam folder. Nama folder dikekalkan untuk tapisan.
+async function dropped(data){
+ let list=[...data.files],entries=[...data.items].map(i=>i.webkitGetAsEntry?.()).filter(Boolean),out=[]
+ if(!entries.some(e=>e.isDirectory))return list
+ async function walk(entry,dir){
+ if(entry.isFile){
+ let f=await new Promise((yes,no)=>entry.file(yes,no));if(dir&&!isPhoto(f))return
+ if(dir)Object.defineProperty(f,'webkitRelativePath',{value:dir+f.name});out.push(f);return
+ }
+ let reader=entry.createReader()
+ for(let part;(part=await new Promise((yes,no)=>reader.readEntries(yes,no))).length;)for(let e of part)await walk(e,dir+entry.name+'/')
+ }
+ for(let e of entries)await walk(e,'')
+ return out.sort(byName)
+}
+// Seret ke mana-mana bahagian tetingkap, bukan kotak sahaja.
+document.addEventListener('dragover',e=>e.preventDefault())
+document.addEventListener('drop',e=>{
+ e.preventDefault()
+ if(!e.dataTransfer.files.length||document.querySelector('dialog[open]')||e.target.closest?.('#drop,#stage,#activeStrip,#strip'))return
+ let files=dropped(e.dataTransfer);busy(async()=>$('studio').hidden?add(await files):more(await files,false))
+})
 $('preset').onchange=()=>{if($('preset').value){factor=1;$('unit').value='inci';[$('w').value,$('h').value]=$('preset').value.split(',')}}
 for(let id of ['w','h'])$(id).oninput=()=>$('preset').value=''
 $('unit').onchange=()=>{let f=$('unit').value==='cm'?2.54:1;for(let id of ['w','h'])$(id).value=+($ (id).value*f/factor).toFixed(4);factor=f;$('preset').value=''}
@@ -1093,7 +1227,7 @@ click('back',()=>{totals.hidden=true;syncSize();document.body.classList.remove('
 function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 const title=()=>$('name').value.trim()||'Artz'
 function project(){
- let meta=new Blob([JSON.stringify({s,name:title(),focus:assets.map(a=>({faces:a.faces,body:a.body||null})),files:assets.map(a=>[a.name,a.file.size,a.file.type])})])
+ let meta=new Blob([JSON.stringify({s,name:title(),focus:assets.map(a=>({faces:a.faces,body:a.body||null,client:!!a.client})),files:assets.map(a=>[a.name,a.file.size,a.file.type])})])
  return new Blob(['ARTZ01',String(meta.size).padStart(10,'0'),meta,...assets.map(a=>a.file)])
 }
 async function load(file){
@@ -1111,7 +1245,7 @@ async function load(file){
  arr=await batch23(inputs)
  if(arr.some(a=>!a))throw Error('Gambar rosak')
  handle23=null
- if(file.name)recentFile(file);assets=arr;s=q;$('name').value=name;$('w').value=q.w;$('h').value=q.h;factor=1;$('unit').value='inci';$('preset').value='';cache.forEach(img=>img.close());cache.clear();dirty=false;enter()
+ if(file.name)recentFile(file);assets=arr;s=q;s.names=spreadNames(q.lens,q.names);arr.forEach((a,i)=>a.client=focus?.[i]?.client===true);$('name').value=name;$('w').value=q.w;$('h').value=q.h;factor=1;$('unit').value='inci';$('preset').value='';cache.forEach(img=>img.close());cache.clear();dirty=false;enter()
 }
 click('save',()=>save23())
 click('open',()=>$('project').click())
@@ -1119,7 +1253,7 @@ $('project').onchange=e=>{let f=e.target.files[0];e.target.value='';if(f&&(!asse
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}}
 thumbs()
 function preview(){
- $('number').textContent=(view+1)+' / '+count();$('left').disabled=!view;$('right').disabled=view===count()-1
+ $('number').textContent=(view+1)+' / '+count()+(s.names[view]?' · '+s.names[view]:'');$('left').disabled=!view;$('right').disabled=view===count()-1
  draw(true);if(prefs.motionOn)$('book').animate([{transform:'perspective(900px) rotateY(-12deg)',opacity:.6},{transform:'none',opacity:1}],{duration:260})
 }
 function modal(show){$('viewer').hidden=!show;$('choices').hidden=show;$('heading').textContent=show?'Pratonton':'Eksport';$('modal').showModal();if(show){view=s.page;preview()}else initExport()}
@@ -1131,7 +1265,40 @@ function pixels(p=s.page){
  return [W,H]
 }
 $('dpi').onchange=()=>pixels()
-async function jpg(page,side=-1,format='jpg',gray=false){
+// Branding studio: tandatangan pada album, dan watermark pada salinan semakan klien.
+let logo=null,logoReady=Promise.resolve()
+function brandWidth(ctx,w){ctx.font='600 100px Segoe UI';return w/ctx.measureText(prefs.studioName).width*100}
+function sign(ctx,W,H,p){
+ let place=+prefs.studioPlace,{studioName:name,studioContact:contact,studioCorner:corner}=prefs
+ if(!place||place===1&&p!==count()-1||!logo&&!name&&!contact)return
+ let page=W/leaves(p),edge=10*H/s.h/25.4,box=Math.min(page*prefs.studioSize/100,page-2*edge)
+ ctx.save()
+ let lw=0,lh=0,font=0
+ if(logo){let k=Math.min(box/logo.width,H*.4/logo.height);lw=logo.width*k;lh=logo.height*k}
+ else if(name){font=Math.min(brandWidth(ctx,box),H*.2);lh=font*1.15}
+ let small=contact?Math.max(box*.075,H*.011):0,gap=lh&&small?small*.7:0,h=lh+gap+small*1.2
+ let left=corner==='l',right=corner==='r',x=left?edge:right?W-edge:W-page/2,y=corner==='m'?(H-h)/2:H-edge-h
+ ctx.fillStyle=prefs.studioInk;ctx.textAlign=left?'left':right?'right':'center';ctx.textBaseline='top'
+ if(logo)ctx.drawImage(logo,left?x:right?x-lw:x-lw/2,y,lw,lh)
+ else if(name){ctx.font='600 '+font+'px Segoe UI';ctx.fillText(name,x,y)}
+ if(contact){ctx.font='500 '+small+'px Segoe UI';ctx.fillText(contact,x,y+lh+gap,page-2*edge)}
+ ctx.restore()
+}
+function watermark(ctx,W,H){
+ let step=Math.min(W,H)*.52,text=prefs.studioName||tr('SEMAKAN'),size=step*.8
+ ctx.save();ctx.globalAlpha=.34;ctx.translate(W/2,H/2);ctx.rotate(-Math.PI/7);ctx.textAlign='center';ctx.textBaseline='middle'
+ ctx.font='700 100px Segoe UI';let font=Math.min(size/ctx.measureText(text).width*100,step*.3);ctx.font='700 '+font+'px Segoe UI'
+ ctx.fillStyle='#fff';ctx.strokeStyle='#000';ctx.lineWidth=font*.05;ctx.lineJoin='round'
+ let n=Math.ceil(Math.hypot(W,H)/2/step)
+ for(let i=-n;i<=n;i++)for(let j=-2*n;j<=2*n;j++){
+ let x=(i+(j&1)/2)*step,y=j*step*.5
+ if(logo){let k=Math.min(size/logo.width,step*.4/logo.height);ctx.drawImage(logo,x-logo.width*k/2,y-logo.height*k/2,logo.width*k,logo.height*k)}
+ else{ctx.strokeText(text,x,y);ctx.fillText(text,x,y)}
+ }
+ ctx.restore()
+}
+async function jpg(page,side=-1,format='jpg',gray=false,proof=false){
+ await logoReady
  let c=document.createElement('canvas'),[W,H]=pixels(page);c.width=W;c.height=H
  let ctx=c.getContext('2d');ctx.fillStyle=s.bg;ctx.fillRect(0,0,W,H)
  let rect=rects(current(page),W,H)
@@ -1139,6 +1306,7 @@ async function jpg(page,side=-1,format='jpg',gray=false){
  let p=s.items[base(page)+i],img=await createImageBitmap(assets[p.id].file)
  paint(ctx,p,rect[i],img);img.close()
  }
+ sign(ctx,W,H,page);if(proof)watermark(ctx,W,H)
  if(side!==-1||gray){
  let tmp=document.createElement('canvas');tmp.width=side<0?W:Math.round(W/2);tmp.height=H
  let q=tmp.getContext('2d');if(gray)q.filter='grayscale(1)'
@@ -1197,14 +1365,14 @@ function showSpread(){
  let bar=$('activeStrip'),sx=bar.scrollLeft;bar.replaceChildren()
  for(let page=0;page<count();page++){
  if(page){let line=document.createElement('button');line.className='join';line.title='Gabung dua hamparan';line.textContent='↔';line.onclick=()=>mergePage(page);bar.append(line)}
- if(!len(page)){let blank=document.createElement('button');blank.classList.toggle('other',page!==s.page);blank.textContent='＋ '+(page+1);blank.onclick=()=>turn(page-s.page);bar.append(blank)}
+ if(!len(page)){let blank=document.createElement('button');blank.classList.toggle('other',page!==s.page);blank.textContent='＋ '+(page+1);blank.title=s.names[page];blank.onclick=()=>turn(page-s.page);bar.append(blank)}
  
  for(let i=base(page);i<base(page)+len(page);i++){
  if(i>base(page)){let cut=document.createElement('button');cut.className='cut';cut.textContent='┆';cut.title='Pisahkan di sini';cut.onclick=()=>splitPage(page,i-base(page));bar.append(cut)}
  let b=document.createElement('button'),a=assets[s.items[i].id]
  b.title=a.name;b.classList.toggle('on',i===sel)
- let img=new Image();img.draggable=false;img.src=a.thumb;b.append(img);b.classList.toggle('other',page!==s.page)
- if(i===base(page)){let tag=document.createElement('span');tag.className='pg';tag.textContent=page+1;b.append(tag)}
+ let img=new Image();img.draggable=false;img.src=a.thumb;img.style.filter=tone(s.items[i]);b.append(img);b.classList.toggle('other',page!==s.page)
+ if(i===base(page)){let tag=document.createElement('span');tag.className='pg';tag.textContent=page+1+(s.names[page]?' · '+s.names[page]:'');b.append(tag)}
  b.onclick=()=>{if(page!==s.page)turn(page-s.page);else select(i)}
  draggable(b,s.items[i].id,'active');bar.append(b)
  }}
@@ -1267,8 +1435,8 @@ function insert(id){
  if(from>=0){item=s.items.splice(i,1)[0];s.lens[from]--}
  s.items.splice(base()+len(),0,item);s.lens[s.page]++;reflow(from,s.page)
 }
-click('plus',()=>{remember();let p=++s.page;s.lens.splice(p,0,0);s.tpl.splice(p,0,-1);sel=-1;refresh()})
-click('minus',()=>{if(len()||count()<2)return;remember();s.lens.splice(s.page,1);s.tpl.splice(s.page,1);s.page=Math.min(s.page,count()-1);sel=-1;refresh()})
+click('plus',()=>{remember();let p=++s.page;s.lens.splice(p,0,0);s.names.splice(p,0,'');s.tpl.splice(p,0,-1);sel=-1;refresh()})
+click('minus',()=>{if(len()||count()<2)return;remember();s.lens.splice(s.page,1);s.names.splice(s.page,1);s.tpl.splice(s.page,1);s.page=Math.min(s.page,count()-1);sel=-1;refresh()})
 click('out',()=>removeAt(sel))
 function draggable(b,id,source){
  b.draggable=true;b.ondragstart=e=>{e.dataTransfer.setData('application/x-artz',source+':'+id);e.dataTransfer.effectAllowed='move'}
@@ -1279,7 +1447,7 @@ for(let zone of [$('stage'),$('activeStrip'),$('strip')]){
  zone.ondragleave=e=>{if(!zone.contains(e.relatedTarget))zone.classList.remove('over')}
  zone.ondrop=e=>{
  e.preventDefault();zone.classList.remove('over')
- if(e.dataTransfer.files.length){let files=[...e.dataTransfer.files];return busy(()=>more(files,zone!==$('strip')))}
+ if(e.dataTransfer.files.length){let files=dropped(e.dataTransfer);return busy(async()=>more(await files,zone!==$('strip')))}
  let [source,id]=e.dataTransfer.getData('application/x-artz').split(':')
  if(!['library','active'].includes(source)||!Number.isInteger(+id))return
  if(zone===$('strip')){if(source==='active')removeAt(s.items.findIndex(p=>p.id===+id))}
@@ -1350,7 +1518,7 @@ click('manual',()=>{
  if(s.tpl.length&&s.items.length&&!confirm('Mulakan susunan kosong? Semua gambar kekal dalam panel bawah.'))return
  let w=+$('w').value/factor,h=+$('h').value/factor
  if(!(w>=1&&w<=40&&h>=1&&h<=40&&w/h>=.2&&w/h<=5))return $('msg').textContent='Saiz 1 hingga 40 inci, nisbah maksimum 5:1.'
- Object.assign(s,{w,h,n:+$('qty').value,mode:$('kind').selectedIndex,items:[],lens:[0],tpl:[-1],page:0})
+ Object.assign(s,{w,h,n:+$('qty').value,mode:$('kind').selectedIndex,items:[],lens:[0],names:[''],tpl:[-1],page:0})
  dirty=true;enter()
 })
 $('grip').addEventListener('lostpointercapture',()=>$('grip').blur())
@@ -1394,7 +1562,7 @@ function insertGroup(){
  let extra=0
  while(moved.length){
  let p=to+1+(extra++),chunk=moved.splice(0,12)
- s.items.splice(base(p),0,...chunk);s.lens.splice(p,0,chunk.length);s.tpl.splice(p,0,-1);smart(p)
+ s.items.splice(base(p),0,...chunk);s.lens.splice(p,0,chunk.length);s.names.splice(p,0,'');s.tpl.splice(p,0,-1);smart(p)
  }
  if(groups[to].length===12&&extra&&added===s.lens.slice(to+1,to+1+extra).reduce((a,b)=>a+b,0))s.page++
  clearPick();sel=-1;refresh()
@@ -1456,14 +1624,14 @@ click('collage',()=>{
 })
 function splitPage(p,k){
  if(k<=0||k>=len(p))return
- remember();s.lens.splice(p,1,k,len(p)-k);s.tpl.splice(p,1,-1,-1)
+ remember();s.lens.splice(p,1,k,len(p)-k);s.names.splice(p+1,0,'');s.tpl.splice(p,1,-1,-1)
  s.page=p+1;smart(p,false);smart(p+1,false);sel=-1;refresh();info('Hamparan dipisahkan · Klik ↔ untuk gabung')
 }
 function mergePage(p){
  if(p<1||p>=count())return
  let n=len(p-1)+len(p)
  if(n>12)return info('Had 12 gambar setiap hamparan.')
- remember();s.lens.splice(p-1,2,n);s.tpl.splice(p-1,2,-1);s.page=p-1;smart(s.page,false);sel=-1;refresh()
+ remember();s.lens.splice(p-1,2,n);s.names.splice(p-1,2,s.names[p-1]||s.names[p]);s.tpl.splice(p-1,2,-1);s.page=p-1;smart(s.page,false);sel=-1;refresh()
 }
 const cc=$('cropCanvas'),cd=$('cropDialog'),fields=[['z','Zum',1,4,.01],['angle','Putaran',-180,180,1],['opacity','Kelegapan',0,100,1],['border','Bingkai',0,10,.1],['left','Potong kiri',0,95,1],['right','Potong kanan',0,95,1],['top','Potong atas',0,95,1],['bottom','Potong bawah',0,95,1]]
 let draft,source,cropIndex,gesture,requestID=0
@@ -1547,7 +1715,7 @@ function pasteItems(){
  if(!buffer.length)return info('Salin gambar dahulu.')
  remember();let pages=new Set([s.page])
  for(let item of structuredClone(buffer)){
- if(len()===12){s.page++;s.lens.splice(s.page,0,0);s.tpl.splice(s.page,0,-1);pages.add(s.page)}
+ if(len()===12){s.page++;s.lens.splice(s.page,0,0);s.names.splice(s.page,0,'');s.tpl.splice(s.page,0,-1);pages.add(s.page)}
  if(s.items.some(o=>o.id===item.id)){if(!prefs.repeat)continue;let id=assets.length;assets.push({...assets[item.id]});item.id=id}
  s.items.splice(base()+len(),0,item);s.lens[s.page]++
  }
@@ -1590,13 +1758,13 @@ async function checkUpdate(){
 let editorOnly=[],shortcuts=new Map()
 const press=id=>()=>$(id).click()
 const menuData={
- File:[['New Project…',newProject,'',true],['Open Project…',press('project'),'Ctrl+O',true],['Open Recent Project',listRecent,'',true],null,['Save',press('save'),'Ctrl+S'],['Save As…',saveAs,'Ctrl+Shift+S'],null,['Import Images…',()=>$( $('studio').hidden?'files':'more').click(),'Ctrl+I',true],['Export…',press('export'),'Ctrl+Shift+E'],null,['Quit',askClose,'',true]],
- Edit:[['Undo',press('undo'),'Ctrl+Z'],['Redo',redoEdit,'Ctrl+Y'],null,['Cut',()=>cutItems(true,true),'Ctrl+X'],['Copy',()=>cutItems(false,true),'Ctrl+C'],['Copy Filename(s)',filenames],['Paste',pasteItems,'Ctrl+V'],['Delete',()=>cutItems(true,false),'Delete'],null,['Select All',()=>{picked=new Set(assets.map((_,i)=>i).filter(i=>!$('strip').children[i]?.hidden));markPicks()},'Ctrl+A'],['Deselect All',()=>{clearPick();sel=-1;refresh()},'Ctrl+D']],
- Frame:[['Crop & Adjust…',()=>openCrop()],['Auto Crop',press('auto')],['Fit / Fill',press('fit')],['Lock / Unlock',press('lock')],['Remove Image',press('out')]],
+ File:[['New Project…',newProject,'',true],['Open Project…',press('project'),'Ctrl+O',true],['Open Recent Project',listRecent,'',true],null,['Save',press('save'),'Ctrl+S'],['Save As…',saveAs,'Ctrl+Shift+S'],null,['Import Images…',()=>$( $('studio').hidden?'files':'more').click(),'Ctrl+I',true],['Import Folder…',press('dirFiles'),'Ctrl+Shift+I',true],['Client Selection…',openClient,'',true],['Export…',press('export'),'Ctrl+Shift+E'],null,['Quit',askClose,'',true]],
+ Edit:[['Undo',press('undo'),'Ctrl+Z'],['Redo',redoEdit,'Ctrl+Y'],null,['Cut',()=>cutItems(true,true),'Ctrl+X'],['Copy',()=>cutItems(false,true),'Ctrl+C'],['Copy Filename(s)',filenames],['Paste',pasteItems,'Ctrl+V'],['Delete',()=>cutItems(true,false),'Delete'],null,['Select All',()=>{picked=new Set(assets.map((_,i)=>i).filter(i=>!$('strip').children[i]?.hidden));markPicks()},'Ctrl+A'],['Deselect All',()=>{clearPick();sel=-1;refresh()},'Ctrl+D'],null,['Rename Spread…',()=>{$('spreadName').focus();$('spreadName').select()},'F2']],
+ Frame:[['Crop & Adjust…',()=>openCrop()],['Auto Crop',press('auto')],['Fit / Fill',press('fit')],['Lock / Unlock',press('lock')],['Remove Image',press('out')],null,['Black & White',toggleBW,'B']],
  Templates:[['Save Layout as Template…',press('saveLayout')],['My Templates',press('myLayouts')],null,['All Templates',()=>filterTemplates(0)],['Templates without square frames',()=>filterTemplates(1)],['Templates only with 3:2 frame ratios',()=>filterTemplates(2)],null,['Shuffle',press('random')],['Album / Collage',press('collage')]],
- Tools:[...['Selection Tool','Image Frame Tool','Text Tool','Hand Tool','Zoom Tool'].map((t,i)=>[t,()=>chooseTool(t),'VFTHZ'[i]]),null,['Preferences…',()=>showPrefs(),'Ctrl+Shift+P']],
+ Tools:[...['Selection Tool','Image Frame Tool','Text Tool','Hand Tool','Zoom Tool'].map((t,i)=>[t,()=>chooseTool(t),'VFTHZ'[i]]),null,['Studio Branding…',()=>showPrefs(1),'',true],['Preferences…',()=>showPrefs(),'Ctrl+Shift+P']],
  View:[['Preview',press('preview')],['Print Guides',press('guide')],['Templates Panel',press('tplToggle')],['Reset Panels',()=>{for(let x of ['--tray','--sideW'])$('studio').style.removeProperty(x)}],['Full Screen',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()]],
- Help:[['Keyboard Shortcuts',()=>help('Keyboard Shortcuts','↑ ↓   Tukar susunan\n← →   Tukar hamparan\nCtrl / Shift   Pilih banyak gambar\nKlik ┆ untuk pisah dan ↔ untuk gabung.\nKlik dua kali untuk ubah bingkai. Alt + seret untuk alih gambar.\nCtrl + S   Simpan projek'),'',true],['Check for Updates…',checkUpdate,'',true],['Submit Feedback…',()=>{let t=prompt('Tulis maklum balas untuk disimpan sebagai fail teks.');if(t)download(new Blob([t]),'Artz-feedback.txt')},'',true],['About Artz Smart Pro',()=>help('Artz Smart Pro '+artzUpdate.version,'Editor album setempat · 200 templat album dan 100 templat kolaj.\nMaklum balas disimpan sebagai fail pada komputer anda.'),'',true]]
+ Help:[['Keyboard Shortcuts',()=>help('Keyboard Shortcuts','↑ ↓   Tukar susunan\n← →   Tukar hamparan\nCtrl / Shift   Pilih banyak gambar\nKlik ┆ untuk pisah dan ↔ untuk gabung.\nKlik dua kali untuk ubah bingkai. Alt + seret untuk alih gambar.\nB   Hitam putih\nF2   Namakan hamparan\nCtrl + S   Simpan projek'),'',true],['Check for Updates…',checkUpdate,'',true],['Submit Feedback…',()=>{let t=prompt('Tulis maklum balas untuk disimpan sebagai fail teks.');if(t)download(new Blob([t]),'Artz-feedback.txt')},'',true],['About Artz Smart Pro',()=>help('Artz Smart Pro '+artzUpdate.version,'Editor album setempat · 200 templat album dan 100 templat kolaj.\nMaklum balas disimpan sebagai fail pada komputer anda.'),'',true]]
 }
 function closeMenus(except){for(let m of menus.children)if(m!==except)m.open=false}
 for(let [name,rows] of Object.entries(menuData)){
@@ -1732,9 +1900,76 @@ click('saveLayout',()=>{
  templatesMine.unshift({...customLayout(customRects()),name,mode:s.mode})
  let ok=storeMine();personalGallery();info(ok?'Templat disimpan · '+name:'Storan tidak tersedia. Templat hanya dalam sesi ini.')
 })
+// Pilihan klien: padankan senarai daripada mana-mana client gallery dengan nama fail foto.
+const photoExt=/\.(jpe?g|png|webp|tiff?|heic|psd|dng|cr[23]|nef|arw|raf|orf|rw2)$/i,stem=n=>n.split(/[\\/]/).pop().replace(photoExt,'').trim().toLowerCase()
+function clientMatch(text,names){
+ let stems=new Map(),nums=new Map(),put=(m,k,i)=>m.has(k)?m.get(k).push(i):m.set(k,[i])
+ names.forEach((n,i)=>{let k=stem(n),d=k.match(/(\d+)\D*$/);put(stems,k,i);if(d)put(nums,+d[1],i)})
+ let cells=text.split(/[\r\n,;\t]+/).map(t=>t.trim().replace(/^["']+|["']+$/g,'').trim()).filter(Boolean),words=c=>c.split(/\s+/),has=t=>stems.has(stem(t))
+ let find=t=>stems.get(stem(t)),want
+ if(cells.some(c=>photoExt.test(c)||words(c).some(w=>photoExt.test(w))))want=cells.flatMap(c=>{
+ if(has(c)&&photoExt.test(c))return [c]
+ let w=words(c).filter(w=>photoExt.test(w));return w.length>1||w.length&&has(w[0])?w:photoExt.test(c)?[c]:w
+ })
+ else if(cells.some(c=>has(c)||words(c).some(has)))want=cells.flatMap(c=>has(c)?[c]:words(c).filter(w=>has(w)||/[a-z_].*\d|\d{3}/i.test(w)))
+ else{
+ let digits=cells.flatMap(words).map(w=>w.replace(/^#/,'')).filter(w=>/^\d+$/.test(w))
+ if(digits.length){want=digits;find=t=>nums.get(+t)}else want=cells
+ }
+ let hits=new Set(),missing=new Set()
+ for(let t of want){let got=find(t);if(got)got.forEach(i=>hits.add(i));else missing.add(t)}
+ return {hits:[...hits].sort((a,b)=>a-b),missing:[...missing]}
+}
+function openClient(){countClient();$('clientHere').hidden=!assets.length;$('clientBox').showModal();$('clientList').focus()}
+function countClient(){let n=clientMatch($('clientList').value,[]).missing.length;$('clientCount').textContent=n?n+' nama dalam senarai':'';$('clientHere').disabled=$('clientFolder').disabled=!n}
+$('clientList').oninput=countClient
+click('pickClient',openClient);click('moreClient',openClient);click('clientClose',()=>$('clientBox').close())
+click('pickFolder',()=>$('dirFiles').click())
+click('clientOpen',()=>$('clientFile').click())
+$('clientFile').onchange=async e=>{
+ let f=e.target.files[0];e.target.value='';if(!f)return
+ let b=new Uint8Array(await f.arrayBuffer());$('clientList').value=new TextDecoder(b[0]===255&&b[1]===254?'utf-16le':'utf-8').decode(b);countClient()
+}
+click('clientFolder',()=>$('clientDir').click())
+click('clientHere',()=>{
+ let {hits,missing}=clientMatch($('clientList').value,assets.map(a=>a.name));$('clientBox').close()
+ for(let i of hits)assets[i].client=true
+ finishClient(hits,missing)
+})
+$('clientDir').onchange=async e=>{
+ let files=[...e.target.files].filter(isPhoto);e.target.value='';if(!files.length)return alert('Tiada gambar JPG, PNG atau WebP dalam folder ini.')
+ let {hits,missing}=clientMatch($('clientList').value,files.map(f=>f.name)),best=new Map()
+ $('clientBox').close()
+ // Folder gallery selalu ada salinan kecil dengan nama sama: guna fail yang paling besar.
+ for(let i of hits){let f=files[i],k=stem(f.name);if(!best.has(k)||best.get(k).size<f.size)best.set(k,f)}
+ let found=[]
+ assets.forEach((a,i)=>{let k=stem(a.name);if(best.has(k)){best.delete(k);a.client=true;found.push(i)}})
+ await busy(async()=>{
+ let from=assets.length,list=[...best.values()].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}))
+ if(list.length)await($('studio').hidden?add(list):more(list,false))
+ for(let i=from;i<assets.length;i++){assets[i].client=true;found.push(i)}
+ })
+ finishClient(found,missing)
+}
+function finishClient(ids,missing){
+ dirty||=ids.length>0
+ if($('studio').hidden){
+ if(ids.length&&s.items.some(p=>!assets[p.id].client)&&confirm('Guna pilihan klien sahaja dalam album? Gambar lain kekal dalam panel bawah.')){
+ s.items=s.items.filter(p=>assets[p.id].client);let used=new Set(s.items.map(p=>p.id))
+ for(let id of ids)if(!used.has(id))s.items.push(reset({id}))
+ s.tpl=[]
+ }
+ thumbs()
+ }else{
+ if(ids.length){$('usage').selectedIndex=3;$('category').value=''}
+ picked=new Set(ids.filter(id=>!s.items.some(p=>p.id===id)));refresh()
+ info(picked.size?picked.size+' pilihan klien belum digunakan · Seret ke album':'Semua pilihan klien sudah ada dalam album.')
+ }
+ help('Pilihan klien',ids.length+' gambar dijumpai.'+(missing.length?'\n\n'+missing.length+' tidak dijumpai:\n'+missing.slice(0,60).join(', ')+(missing.length>60?' …':''):''))
+}
 function filterStrip(){
  let used=new Set(s.items.map(t=>t.id)),mode=$('usage').selectedIndex,n=0
- Array.from($('strip').children).forEach((btn,i)=>{btn.hidden=!!($('category').value&&assets[i].category!==$('category').value)||(mode===1?used.has(i):mode===2?!used.has(i):false);if(!btn.hidden)n++})
+ Array.from($('strip').children).forEach((btn,i)=>{btn.hidden=!!($('category').value&&assets[i].category!==$('category').value)||(mode===1?used.has(i):mode===2?!used.has(i):mode===3?!assets[i].client:false);if(!btn.hidden)n++})
  $('countAll').textContent=n+' / '+assets.length+' gambar'
 }
 $('usage').onchange=()=>{clearPick();filterStrip();$('strip').scrollTop=0}
@@ -2014,7 +2249,7 @@ click('safeShuffle',()=>{
  sel=-1;refresh();info('Foto penuh · '+(leaves()===2?'Ruang lipatan minimum 5 mm setiap sisi':'Kolaj tanpa potongan')+' · Undur untuk kembali')
 })
 let projectDir=null,exportDir=null
-const prefDefaults={language:'ms',motionOn:true,hires:false,prefSnap:true,prefProtect:true,prefGuide:false,repeat:true,categories:true,afterExport:false,prefQuality:95}
+const prefDefaults={language:'ms',motionOn:true,hires:false,prefSnap:true,prefProtect:true,prefGuide:false,repeat:true,categories:true,afterExport:false,prefQuality:95,studioName:'',studioContact:'',studioLogo:'',studioPlace:'0',studioCorner:'r',studioSize:18,studioInk:'#333333'}
 let prefs={...prefDefaults}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('artzPrefs3')||'{}'))}catch{}
 function updateCategories(){
@@ -2026,7 +2261,30 @@ $('category').onchange=()=>{clearPick();filterStrip()}
 function clearCache(){epoch++;cache.forEach(img=>img.close());cache.clear();$('cacheSize').textContent='0 MB'}
 function setPrefs(){
  $('protect').checked=prefs.prefProtect;$('snap').checked=prefs.prefSnap;$('guide').checked=prefs.prefGuide;$('quality').value=prefs.prefQuality
- translateAll()
+ showStudio();listLooks();if(s.lens&&!$('studio').hidden)showTone();translateAll()
+}
+const brandLogo=new Image(),brandName=document.createElement('strong'),headMark=document.querySelector('header svg'),headName=document.querySelector('header strong')
+brandLogo.id='brandLogo';brandName.id='brandName';brandLogo.alt='';headName.after(brandName);headMark.after(brandLogo)
+for(let el of [headMark,headName,brandLogo,brandName]){el.style.cursor='pointer';el.onclick=()=>showPrefs(1)}
+function showStudio(){
+ let {studioName:name,studioLogo:src}=prefs,badge=document.querySelector('header .badge')
+ brandName.textContent=name;brandName.hidden=!name;headName.hidden=!!name;badge.textContent=name?'ARTZ SMART PRO':'PRO'
+ brandLogo.hidden=!src;headMark.style.display=src?'none':''
+ if(!src){logo=null;logoReady=Promise.resolve();return}
+ let img=new Image();img.src=src;brandLogo.src=src
+ logoReady=img.decode().then(()=>{logo=img;draw()},()=>{logo=null})
+}
+function showLogo(){let src=$('studioLogo').value;$('logoShow').hidden=$('logoDrop').hidden=!src;if(src)$('logoShow').src=src}
+click('logoPick',()=>$('logoFile').click())
+click('logoDrop',()=>{$('studioLogo').value='';showLogo()})
+$('logoFile').onchange=async e=>{
+ let file=e.target.files[0];e.target.value='';if(!file)return
+ try{
+ let img=await createImageBitmap(file),k=Math.min(1,1000/Math.max(img.width,img.height)),c=document.createElement('canvas')
+ c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k))
+ let ctx=c.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,c.width,c.height);img.close()
+ $('studioLogo').value=c.toDataURL('image/webp',.94);showLogo()
+ }catch{alert('Logo tidak dapat dibuka. Guna PNG, JPG atau WebP.')}
 }
 function setTab(i){
  document.querySelectorAll('.prefPane').forEach((el,j)=>el.hidden=i!==j)
@@ -2035,26 +2293,26 @@ function setTab(i){
 Array.from($('prefTabs').children).forEach((el,i)=>el.onclick=()=>setTab(i))
 function prefFields(data){
  for(let [k,v] of Object.entries(data))if($(k)){if(typeof v==='boolean')$(k).checked=v;else $(k).value=v}
- $('prefQ').textContent=$('prefQuality').value+'%'
+ $('prefQ').textContent=$('prefQuality').value+'%';showLogo()
 }
-function showPrefs(){
+function showPrefs(tab=0){
  prefFields({...prefs,prefSnap:$('snap').checked,prefGuide:$('guide').checked,prefProtect:$('protect').checked})
- setTab(0);$('cacheSize').textContent=([...cache.values()].reduce((a,b)=>a+b.width*b.height*4,0)/1048576).toFixed(1)+' MB RAM'
+ setTab(tab);$('cacheSize').textContent=([...cache.values()].reduce((a,b)=>a+b.width*b.height*4,0)/1048576).toFixed(1)+' MB RAM'
  $('prefs').showModal()
 }
 let gear=document.createElement('button');gear.id='preferences';gear.textContent='⚙ Tetapan';menus.insertBefore(gear,totals);gear.onclick=()=>{closeMenus();showPrefs()}
-click('resetPrefs',()=>prefFields(prefDefaults))
+click('resetPrefs',()=>prefFields(Object.fromEntries(Object.entries(prefDefaults).filter(([k])=>!k.startsWith('studio'))))) // branding studio dikekalkan
 click('flush',clearCache)
 click('specs',()=>{if(!$('studio').hidden){$('prefs').close();$('resize').click()}else $('prefs').close()})
 click('cancelPrefs',()=>$('prefs').close())
 $('prefQuality').oninput=()=>$('prefQ').textContent=$('prefQuality').value+'%'
 click('okPrefs',()=>{
  for(let [k,v] of Object.entries(prefDefaults))prefs[k]=typeof v==='boolean'?$(k).checked:typeof v==='number'?+$(k).value:$(k).value
- try{localStorage.setItem('artzPrefs3',JSON.stringify(prefs))}catch{}
+ try{localStorage.setItem('artzPrefs3',JSON.stringify(prefs))}catch{alert('Tetapan tidak dapat disimpan. Ia hanya untuk sesi ini.')}
  $('prefs').close();clearCache();setPrefs();if(!$('studio').hidden)refresh()
 })
 click('folderImport',()=>$('dirFiles').click())
-$('dirFiles').onchange=()=>{let list=[...$('dirFiles').files].filter(f=>/^image\/(jpeg|webp|png)$/.test(f.type));$('dirFiles').value='';$('prefs').close();busy(()=>$('studio').hidden?add(list):more(list,false))}
+$('dirFiles').onchange=()=>{let list=[...$('dirFiles').files].filter(isPhoto).sort(byName);$('dirFiles').value='';$('prefs').close();busy(()=>$('studio').hidden?add(list):more(list,false))}
 async function chooseFolder(proj){
  try{let dir=await window.showDirectoryPicker({mode:'readwrite'})
  if(proj){projectDir=dir;$('projectDir').textContent=dir.name}
@@ -2122,8 +2380,14 @@ function initExport(){
  $('outName').value=title();$('splitOut').disabled=!!s.mode
  if(s.mode)$('splitOut').checked=false
  $('destLabel').textContent=exportDir?.name||tr('Muat turun pelayar')
+ if($('purpose').selectedIndex)setPurpose(0)
  printDetails()
 }
+function setPurpose(i){
+ $('purpose').selectedIndex=i;$('outName').value=title()+(i?' - '+tr('semakan'):'')
+ if(i){$('kindOut').value='jpg';$('dpi').value=96;$('quality').value=85}else{applyDpi();$('quality').value=prefs.prefQuality}
+}
+$('purpose').onchange=e=>setPurpose(e.target.selectedIndex)
 $('choices').oninput=printDetails;$('choices').onchange=printDetails
 $('ranges').onfocus=()=>{document.querySelector('[name=range][value=some]').checked=true;printDetails()}
 click('cancelOut',()=>$('modal').close())
@@ -2133,8 +2397,8 @@ async function makeExport(){
  let bundle=fmt==='zip'||(!dest&&jobs.length>1&&fmt!=='pdf')
  for(let [i,{p,side}] of jobs.entries()){
  $('wait').textContent=tr('Eksport')+' '+(i+1)+' / '+jobs.length
- let f=await jpg(p,side,fmt,$('profile').selectedIndex===1)
- let filename=baseName+'-'+String(p+1).padStart(3,'0')+(side===-1?'':side===0?'-L':'-R')+(fmt==='png'?'.png':'.jpg')
+ let f=await jpg(p,side,fmt,$('profile').selectedIndex===1,$('purpose').selectedIndex===1)
+ let filename=baseName+'-'+String(p+1).padStart(3,'0')+(s.names[p].trim()?'-'+cleanName(s.names[p]):'')+(side===-1?'':side===0?'-L':'-R')+(fmt==='png'?'.png':'.jpg')
  if(fmt==='pdf'||bundle){files.push(f);names.push(filename)}
  else names.push(await storeBlob(dest,f,filename))
  }
@@ -2146,6 +2410,14 @@ async function makeExport(){
 }
 click('printNow',()=>{$('modal').close();busy(makeExport)})
 const dictionary={
+'Tampal senarai nama fail daripada client gallery anda, atau buka fail CSV / TXT yang dimuat turun daripadanya. Nombor sahaja pun boleh.':'Paste the list of file names from your client gallery, or open the CSV / TXT file downloaded from it. Numbers alone also work.',
+'Nama dan logo juga dipaparkan di bahagian atas app dan pada salinan semakan klien.':'The name and logo also appear at the top of the app and on client proofs.',
+'Guna pilihan klien sahaja dalam album? Gambar lain kekal dalam panel bawah.':'Use only the client selection in the album? Other photos stay in the library.',
+'Pilihan klien':'Client selection','pilihan klien belum digunakan · Seret ke album':'client photos not used yet · Drag them to the album','Semua pilihan klien sudah ada dalam album.':'The whole client selection is already in the album.','♥ Klien':'♥ Client','nama dalam senarai':'names in the list','Buka CSV / TXT':'Open CSV / TXT','Cari dalam gambar sedia ada':'Find in imported photos','Cari dalam folder gambar asal':'Find in original photo folder','gambar dijumpai.':'photos found.','tidak dijumpai':'not found','Tiada gambar JPG, PNG atau WebP dalam folder ini.':'No JPG, PNG or WebP photos in this folder.',
+'Namakan hamparan ini…':'Name this spread…','Namakan hamparan':'Name the spread',
+'Laras warna digunakan pada':'Colour adjustment applied to','Laras warna':'Colour','hamparan ini':'this spread','Pilih gaya…':'Choose a style…','Gaya saya':'My styles','Guna pada hamparan':'Apply to spread','Guna pada semua':'Apply to all','Kecerahan':'Brightness','Kontras':'Contrast','Ketepuan':'Saturation','Suhu':'Temperature','Asal':'Original','Hitam putih kontras':'Black & white contrast','Hitam putih lembut':'Soft black & white','Hitam putih':'Black & white','Hangat':'Warm','Sejuk':'Cool','Cerah lapang':'Bright and airy','Terang garang':'Vivid','Nama gaya':'Style name','Nama ini sudah digunakan.':'This name is already used.','Gantikan gaya':'Replace style','Gaya disimpan':'Style saved','Padam gaya':'Delete style','Storan tidak tersedia. Gaya hanya dalam sesi ini.':'Storage unavailable. The style lasts for this session only.',
+'Tujuan':'Purpose','Cetakan':'Print','Semakan klien · galeri online':'Client proof · online gallery','SEMAKAN':'PROOF','semakan':'proof',
+'Nama studio':'Studio name','Telefon / Instagram':'Phone / Instagram','Pilih logo':'Choose logo','Buang logo':'Remove logo','Letak pada album':'Place on album','Tiada':'None','Hamparan terakhir':'Last spread','Kedudukan':'Position','Bawah kanan':'Bottom right','Bawah tengah':'Bottom centre','Bawah kiri':'Bottom left','Tengah halaman':'Page centre','Saiz':'Size','Warna teks':'Text colour','Logo tidak dapat dibuka. Guna PNG, JPG atau WebP.':'The logo could not be opened. Use PNG, JPG or WebP.','Tetapan tidak dapat disimpan. Ia hanya untuk sesi ini.':'Settings could not be saved. They last for this session only.',
 'Seret pilihan ke album · Klik dua kali untuk buka atau tambah':'Drag the selection onto the album · Double-click to open or add',
 'Gambar dikembalikan ke panel bawah.':'Photo returned to the library.',
 'Klik dua kali untuk ubah bingkai. Alt + seret untuk alih gambar.':'Double-click to edit a frame. Alt + drag to pan.',
@@ -2177,7 +2449,7 @@ const dictionary={
 'Gunakan':'Apply','Batal':'Cancel','Saiz satu halaman antara 1 hingga 40 inci. Digunakan pada seluruh projek.':'Page size 1–40 inches. Applies to the entire project.','Seret gambar untuk alih. Seret bucu atau gunakan roda tetikus untuk zum.':'Drag to pan. Zoom with a corner or the mouse wheel.',
 'Nama fail':'File name','Folder eksport':'Export folder','Pilih folder':'Choose folder','Muat turun pelayar':'Browser downloads','Eksport untuk cetakan':'Export for print','Profil warna':'Colour profile','Resolusi':'Resolution','Kualiti JPG':'JPEG quality','Julat eksport':'Output range','Semua hamparan':'All spreads','Semasa sahaja':'Current only','Julat tidak sah':'Invalid range','Julat':'Range','Eksport halaman tunggal':'Export as single pages','Dimensi output':'Output dimensions','halaman output':'output pages','Had 8,000 px / 33 MP setiap hamparan':'Limit 8,000 px / 33 MP per spread','Eksport selesai':'Export complete','Eksport':'Export','Umum':'General','Interaksi':'Interaction','Inspektor':'Inspector','Kualiti imej':'Image quality','Prestasi':'Performance','Lain-lain':'Misc.','Folder projek lalai':'Default project directory','Folder pilihan aktif untuk sesi ini.':'Selected folders apply to this session.','Benarkan gambar digunakan berulang kali':'Allow image reuse','Kumpulkan import mengikut folder':'Group imports by folder','Import folder':'Import folder','Papar senarai fail selepas eksport':'Show file list after export','Paparkan panduan cetak':'Show print guides','semasa Shuffle':'during Shuffle','Animasi pertukaran templat dan halaman':'Animate template and page changes','Guna foto resolusi tinggi dalam editor':'Load high resolution photos in editor','Kosongkan cache':'Clear cache','Tetapkan semula pilihan':'Reset preferences','Semua folder':'All folders','Semua':'All','Membaca gambar':'Reading photos','Membuka gambar':'Opening photos','Memproses':'Processing','Projek disimpan':'Project saved','Pengesan asas':'Basic detector','Nama templat':'Template name','Nama preset':'Preset name','Nama projek':'Project name','Folder tidak tersedia. Muat turun pelayar akan digunakan.':'Folder access unavailable. Browser downloads will be used.'
 }
-const menuMalay={'File':'Fail','Edit':'Sunting','Frame':'Bingkai','Templates':'Templat','Tools':'Alat','View':'Paparan','Help':'Bantuan','New Project…':'Projek baharu…','Open Project…':'Buka projek…','Open Recent Project':'Projek terkini','Save':'Simpan','Save As…':'Simpan sebagai…','Import Images…':'Import gambar…','Export…':'Eksport…','Quit':'Keluar','Undo':'Undur','Redo':'Buat semula','Cut':'Potong','Copy':'Salin','Copy Filename(s)':'Salin nama fail','Paste':'Tampal','Delete':'Padam','Select All':'Pilih semua','Deselect All':'Batal pilihan','Crop & Adjust…':'Crop & Laras…','Fit / Fill':'Muat / Penuh','Lock / Unlock':'Kunci / Buka','Remove Image':'Keluarkan gambar','Save Layout as Template…':'Simpan templat…','My Templates':'Templat saya','All Templates':'Semua templat','Templates without square frames':'Tanpa bingkai petak','Templates only with 3:2 frame ratios':'Bingkai 3:2 sahaja','Album / Collage':'Album / Kolaj','Selection Tool':'Pilih','Image Frame Tool':'Bingkai gambar','Text Tool':'Teks','Hand Tool':'Tangan','Zoom Tool':'Zum','Preferences…':'Tetapan…','Preview':'Pratonton','Print Guides':'Panduan cetak','Templates Panel':'Panel templat','Reset Panels':'Reset panel','Full Screen':'Skrin penuh','Keyboard Shortcuts':'Pintasan papan kekunci','Check for Updates…':'Semak kemas kini…','Submit Feedback…':'Maklum balas…','About Artz Smart Pro':'Tentang Artz Smart Pro'}
+const menuMalay={'File':'Fail','Edit':'Sunting','Frame':'Bingkai','Templates':'Templat','Tools':'Alat','View':'Paparan','Help':'Bantuan','New Project…':'Projek baharu…','Open Project…':'Buka projek…','Open Recent Project':'Projek terkini','Save':'Simpan','Save As…':'Simpan sebagai…','Import Images…':'Import gambar…','Import Folder…':'Import folder…','Client Selection…':'Pilihan klien…','Black & White':'Hitam putih','Rename Spread…':'Namakan hamparan…','Studio Branding…':'Branding studio…','Export…':'Eksport…','Quit':'Keluar','Undo':'Undur','Redo':'Buat semula','Cut':'Potong','Copy':'Salin','Copy Filename(s)':'Salin nama fail','Paste':'Tampal','Delete':'Padam','Select All':'Pilih semua','Deselect All':'Batal pilihan','Crop & Adjust…':'Crop & Laras…','Fit / Fill':'Muat / Penuh','Lock / Unlock':'Kunci / Buka','Remove Image':'Keluarkan gambar','Save Layout as Template…':'Simpan templat…','My Templates':'Templat saya','All Templates':'Semua templat','Templates without square frames':'Tanpa bingkai petak','Templates only with 3:2 frame ratios':'Bingkai 3:2 sahaja','Album / Collage':'Album / Kolaj','Selection Tool':'Pilih','Image Frame Tool':'Bingkai gambar','Text Tool':'Teks','Hand Tool':'Tangan','Zoom Tool':'Zum','Preferences…':'Tetapan…','Preview':'Pratonton','Print Guides':'Panduan cetak','Templates Panel':'Panel templat','Reset Panels':'Reset panel','Full Screen':'Skrin penuh','Keyboard Shortcuts':'Pintasan papan kekunci','Check for Updates…':'Semak kemas kini…','Submit Feedback…':'Maklum balas…','About Artz Smart Pro':'Tentang Artz Smart Pro'}
 const langKeys=Object.keys(dictionary).sort((a,b)=>b.length-a.length)
 const pattern=new RegExp('(?<![a-zA-Z])('+langKeys.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(?![a-zA-Z])','g')
 function tr(str){return prefs.language==='en'?String(str).replace(pattern,t=>dictionary[t]).replace(/\b1 spreads\b/g,'1 spread').replace(/\b1 output pages\b/g,'1 output page'):str}
@@ -2187,7 +2459,7 @@ for(let method of ['alert','prompt','confirm']){
 }
 function localize(node){
  let p=node.parentElement
- if(!p||p.closest('style,script,svg,#details,#personal,#projectDir,#destLabel,#category,#language,#saved,#strip,#activeStrip')||!node.data.trim())return
+ if(!p||p.closest('style,script,svg,#details,#personal,#projectDir,#destLabel,#category,#language,#saved,#strip,#activeStrip,#brandName,#look optgroup')||!node.data.trim())return
  let record=originals.get(node),src=record&&record.result===node.data?record.src:node.data
  let result=p.closest('#menus details')?(prefs.language==='ms'?menuMalay[src]||src:src):tr(src)
  originals.set(node,{src,result});if(node.data!==result)node.data=result
