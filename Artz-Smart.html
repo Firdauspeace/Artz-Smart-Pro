@@ -1,0 +1,89 @@
+<!doctype html><html lang="ms"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Artz Smart</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#111722;font:14px "Segoe UI",Arial,sans-serif;--b:#165cf5;--line:#dce2eb}header,.row,footer{display:flex;align-items:center;gap:12px}header{background:white;border-bottom:1px solid var(--line);padding:0 5%;height:76px}strong{font-size:22px;letter-spacing:-1px}span{color:var(--b)}small,p{color:#647287}small{font-size:13px}header small{margin-left:auto}main{max-width:1140px;margin:5vh auto;padding:0 28px}h1{font-size:34px;letter-spacing:-1.4px;margin:0 0 8px}p{margin:0 0 28px;line-height:1.5}.cols{display:grid;grid-template-columns:1.3fr 1fr;gap:22px}section{background:white;border:1px solid var(--line);border-radius:18px;padding:26px;box-shadow:0 4px 12px #17274504}h2{font-size:18px;letter-spacing:-.45px;display:flex;align-items:center;gap:10px;margin:0 0 22px}h2 span{font:600 13px "Segoe UI";background:#ebf2ff;padding:6px 9px;border-radius:8px}button,input,select{font:inherit;color:inherit;border:1px solid var(--line);background:white;border-radius:9px;padding:11px;min-width:0}button{cursor:pointer;font-weight:600}button:hover,.on{border-color:var(--b);color:var(--b);background:#f1f6ff}.primary{background:var(--b);color:white;border:0;padding:14px 24px}.primary:hover{background:#104bd1;color:white}.left{display:flex;flex-direction:column}#drop{flex:1;min-height:336px;background:#f7faff;border:1.5px dashed #aac4fb;border-radius:13px;text-align:center;display:grid;place-items:center;padding:18px}#drop.over{background:#deebff}h3{margin:16px 0 6px;font-size:19px}#drop p{font-size:13px;margin-bottom:20px}label{display:block;font-weight:600;margin:20px 0 9px}.row>*{flex:1}.row{gap:9px}.row i{flex:none;font-style:normal;color:#718097}.templates button{font-size:12px;padding:11px 6px}.mini{display:grid;gap:3px;height:52px;margin:0 auto 8px;width:90%}.mini b{background:#b4c1d5;border-radius:2px}.on b{background:#548aff}.mini b:first-child{filter:brightness(.88)}footer{margin-top:22px;justify-content:space-between;flex-wrap:wrap}#photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(85px,1fr));gap:8px;width:100%;max-height:350px;overflow:auto}#photos button{position:relative;padding:0;overflow:hidden;aspect-ratio:1}img{width:100%;height:100%;object-fit:cover}#photos em{position:absolute;top:4px;right:4px;background:#111a;color:white;border-radius:50%;width:22px;line-height:22px;font-style:normal}#sheet{display:grid;position:relative;background:white;box-shadow:0 10px 32px #16274a20;margin:25px auto;max-width:100%}#sheet:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 48%,#0001 49.95%,#0002 50%,transparent 52%)}#sheet button{min-height:0;padding:0;border:0;border-radius:0;overflow:hidden;background:#edf2fa}#sheet .on{outline:3px solid var(--b)}#sheet img{display:block}#nav{justify-content:center}#nav>*{flex:none}#tools{flex-wrap:wrap}#tools>*{flex:auto}#tools select{width:130px}[hidden]{display:none!important}#msg{color:#ba3222}button:disabled{opacity:.45;cursor:default} @media(max-width:820px){.cols{grid-template-columns:1fr}main{padding:0 14px}section{padding:16px}header small{font-size:11px}#drop{min-height:280px}.row{gap:5px}}
+</style>
+<header><svg width="36" height="36" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#165cf5"/><path fill="white" d="M5 27 16 8h4L9 27zm8 0 8-14 10 14h-6l-4-6-3 6z"/></svg><strong>Artz <span>Smart</span></strong><small>Disimpan dalam sesi ini sahaja</small></header>
+<main><div id="setup"><h1>Album baharu</h1><p>Pilih gambar dan tetapkan rupa album anda.</p>
+<div class="cols"><section class="left"><h2><span>01</span> Gambar anda <small id="count"></small></h2>
+<div id="drop"><div id="empty">
+<svg width="214" height="140" viewBox="0 0 214 140"><defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#8dbaff"/><stop offset="1" stop-color="#f2f8ff"/></linearGradient><filter id="shadow" x="-50%" y="-50%" width="200%" height="220%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#16366c" flood-opacity=".18"/></filter></defs>
+<g filter="url(#shadow)"><g transform="rotate(-14 90 70)"><rect x="28" y="22" width="113" height="94" rx="6" fill="white"/><path fill="#b9d6ff" d="M35 29h99v73H35z"/><path fill="#447ff6" d="M35 82 66 50 107 102H35z"/></g><g transform="rotate(9 125 70)"><rect x="61" y="17" width="128" height="102" rx="6" fill="white"/><path fill="url(#sky)" d="M68 24h114v80H68z"/><circle fill="white" cx="150" cy="46" r="12"/><path fill="#588eff" d="M68 87 108 47 165 104H68z"/><path fill="#104cd4" d="M78 104 145 65 182 86V104z"/></g></g></svg>
+<h3>Seret gambar ke sini</h3><p>JPG, PNG atau WebP</p></div><div id="photos" hidden></div><button class="primary" id="pick">＋　Pilih gambar</button></div>
+<input type="file" id="files" multiple accept="image/jpeg,image/png,image/webp" hidden><div id="msg" role="alert"></div></section>
+<section><h2><span>02</span> Tetapan album</h2>
+<label for="name">Nama album</label><input id="name" style="width:100%" value="Album saya" maxlength="80">
+<label for="preset">Saiz satu halaman</label><select id="preset" style="width:100%"><option value="12,12">Segi empat sama · 12 × 12 inci</option><option value="10,10">Segi empat sama · 10 × 10 inci</option><option value="12,8">Landskap · 12 × 8 inci</option><option value="8,12">Potret · 8 × 12 inci</option><option value="10,12">Potret · 10 × 12 inci</option><option value="10,15">Potret · 10 × 15 inci</option><option value="12,15">Potret · 12 × 15 inci</option><option value="">Saiz tersuai</option></select>
+<div class="row" style="margin-top:10px"><input aria-label="Lebar" id="w" type="number" value="12" step="any"><i>×</i><input aria-label="Tinggi" id="h" type="number" value="12" step="any"><select id="unit"><option>inci</option><option>cm</option></select></div>
+<label>Templat dua halaman</label><div class="row templates" id="layouts"></div>
+</section></div><footer><small id="summary"></small><button class="primary" id="start">Susun album　→</button></footer></div>
+<div id="editor" hidden><div class="row" id="tools"><button id="back">← Tetapan</button><select id="style" aria-label="Templat"></select><button id="fit">Muat / Penuh</button><button id="mix">Shuffle hamparan</button><button id="mixAll">Shuffle album</button><button id="undo">Undur</button><button id="save" class="primary">Eksport JPG semasa</button></div>
+<footer><b id="title"></b><small>Seret atau klik dua gambar untuk bertukar tempat, termasuk antara halaman.</small></footer>
+<div id="sheet"></div><div class="row" id="nav"><button id="prev">←</button><b id="page"></b><button id="next">→</button></div><center><p id="hint"></p></center></div></main>
+<script>
+const $=id=>document.getElementById(id), templates=[['Duo','"a b"'],['Fokus','"a b" "a c"'],['Grid','"a b" "c d"'],['Cerita','"a a b b" "c d e f"']]
+let photos=[],layout=1,page=0,selected=-1,historyList=[],factor=1,busy=0
+const capacity=()=>[2,3,4,6][layout], pages=()=>Math.ceil(photos.length/capacity()),dim=id=>Number($(id).value)/factor
+function grid(el){let rows=templates[layout][1];el.style.gridTemplateAreas=rows;el.style.gridTemplateColumns='repeat('+(layout===3?4:2)+',1fr)';el.style.gridTemplateRows=layout?'1fr 1fr':'1fr'}
+templates.forEach(([name],i)=>{layout=i;let btn=document.createElement('button');btn.innerHTML='<div class="mini"></div>'+name;let mini=btn.firstChild;grid(mini);for(let j=0;j<capacity();j++){let b=document.createElement('b');b.style.gridArea='abcdef'[j];mini.append(b)}btn.onclick=()=>choose(i);$('layouts').append(btn);$('style').add(new Option(name,i))})
+function choose(i){layout=i;$('style').value=i;[...$('layouts').children].forEach((b,j)=>b.classList.toggle('on',i===j));summary()}
+function summary(){$('summary').textContent=capacity()+' gambar setiap hamparan · '+pages()*2+' halaman'}
+choose(1)
+$('preset').onchange=()=>{if($('preset').value){factor=1;$('unit').value='inci';[$('w').value,$('h').value]=$('preset').value.split(',')}else $('w').focus()}
+for(let id of ['w','h'])$(id).oninput=()=>$('preset').value=''
+$('unit').onchange=()=>{let f=$('unit').value==='cm'?2.54:1;for(let id of ['w','h'])$(id).value=+(dim(id)*f).toFixed(4);factor=f;$('preset').value=''}
+$('pick').onclick=()=>$('files').click()
+$('files').onchange=e=>{add([...e.target.files]);e.target.value=''}
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')}
+$('drop').ondragleave=()=>$('drop').classList.remove('over')
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');add([...e.dataTransfer.files])}
+async function add(files){busy++;$('start').disabled=true;$('msg').textContent='Memuatkan gambar…';let bad=0
+for(let file of files){if(!/^image\/(jpeg|png|webp)$/.test(file.type)){bad++;continue}
+let img=new Image();img.src=URL.createObjectURL(file);img.alt=file.name
+try{await img.decode();photos.push({img,fit:false})}catch{URL.revokeObjectURL(img.src);bad++}}
+busy--;$('start').disabled=!!busy;$('msg').textContent=bad?bad+' fail tidak dapat dibuka.':'';thumbs()}
+function thumbs(){let box=$('photos');box.replaceChildren();box.hidden=!photos.length;$('empty').hidden=!!photos.length;$('pick').textContent=photos.length?'＋ Tambah gambar':'＋　Pilih gambar';$('count').textContent=photos.length?photos.length+' gambar':''
+photos.forEach((p,i)=>{let b=document.createElement('button');b.innerHTML='<em>×</em>';b.title='Keluarkan '+p.img.alt;b.append(p.img.cloneNode());b.onclick=()=>{URL.revokeObjectURL(p.img.src);photos.splice(i,1);thumbs()};box.append(b)});summary()}
+$('start').onclick=()=>{let a=dim('w'),b=dim('h');if(!photos.length){$('msg').textContent='Pilih sekurang-kurangnya satu gambar.';return}
+if(!(a>=1&&b>=1&&a<=40&&b<=40&&a/b>=.2&&a/b<=5)){$('msg').textContent='Gunakan ukuran 1–40 inci (2.54–101.6 cm) dan nisbah maksimum 5:1.';return}
+$('msg').textContent='';$('setup').hidden=true;$('editor').hidden=false;historyList=[];selected=-1;page=0;render()}
+$('back').onclick=()=>{$('sheet').replaceChildren();$('editor').hidden=true;$('setup').hidden=false;thumbs()}
+function shuffle(all){
+ const start=all?0:page*capacity(),end=all?photos.length:Math.min(photos.length,start+capacity())
+ if(end-start<2)return
+ remember()
+ const original=photos.slice(start,end)
+ for(let i=end-1;i>start;i--){
+   const j=start+Math.floor(Math.random()*(i-start+1))
+   ;[photos[i],photos[j]]=[photos[j],photos[i]]
+ }
+ if(original.every((p,i)=>photos[start+i]===p)){
+   [photos[start],photos[start+1]]=[photos[start+1],photos[start]]
+ }
+ selected=-1
+ render()
+ $('hint').textContent=(all?'Seluruh album':'Hamparan ini')+' telah diacak. Klik Undur untuk kembali ke susunan sebelumnya.'
+}
+$('mix').onclick=()=>shuffle(false)
+$('mixAll').onclick=()=>shuffle(true)
+function remember(){historyList.push({photos:photos.map(p=>({...p})),page,layout});if(historyList.length>40)historyList.shift()}
+$('undo').onclick=()=>{let s=historyList.pop();if(s){photos=s.photos;page=s.page;choose(s.layout);selected=-1;render()}}
+$('style').onchange=e=>{remember();let first=page*capacity();choose(+e.target.value);page=Math.floor(first/capacity());selected=-1;render()}
+$('prev').onclick=()=>{page--;render()};$('next').onclick=()=>{page++;render()}
+$('fit').onclick=()=>{if(selected>=0){remember();photos[selected].fit=!photos[selected].fit;render()}}
+function swap(a,b){if(a!==b){remember();[photos[a],photos[b]]=[photos[b],photos[a]]}selected=-1;render()}
+let drag=-1
+function render(){let box=$('sheet'),r=2*dim('w')/dim('h');box.replaceChildren();grid(box);box.style.width=Math.min(1084,innerHeight*.61*r)+'px';box.style.aspectRatio=r;let g=Math.min(box.clientWidth,box.clientHeight)*.02;box.style.padding=g+'px';box.style.gap=g+'px'
+$('title').textContent=($('name').value||'Album saya')+' · '+$('w').value+' × '+$('h').value+' '+$('unit').value
+$('page').textContent='Halaman '+(page*2+1)+'–'+(page*2+2)+' / '+pages()*2;$('mix').disabled=Math.min(capacity(),photos.length-page*capacity())<2;$('mixAll').disabled=photos.length<2;$('prev').disabled=!page;$('next').disabled=page>=pages()-1;$('undo').disabled=!historyList.length;$('fit').disabled=selected<0;$('hint').textContent=selected<0?'Pilih gambar untuk melaraskan paparan.':'Dipilih · '+photos[selected].img.alt
+for(let j=0;j<capacity();j++){let i=page*capacity()+j,p=photos[i],b=document.createElement('button');b.style.gridArea='abcdef'[j];box.append(b)
+if(!p){b.disabled=true;b.style.background='white';continue}
+b.append(p.img);p.img.style.objectFit=p.fit?'contain':'cover';b.style.background='white';b.classList.toggle('on',selected===i)
+b.onclick=()=>{if(selected>=0)swap(selected,i);else{selected=i;render()}}
+b.ondragstart=e=>{drag=i;e.dataTransfer.setData('text/plain',i)};b.ondragover=e=>e.preventDefault();b.ondrop=e=>{e.preventDefault();if(drag>=0)swap(drag,i);drag=-1};b.ondragend=()=>drag=-1}}
+window.onresize=()=>{if(!$('editor').hidden)render()}
+$('save').onclick=()=>{let c=document.createElement('canvas'),w=2*dim('w'),h=dim('h'),dpi=Math.min(300,8000/w,8000/h,Math.sqrt(33000000/w/h));c.width=Math.round(w*dpi);c.height=Math.round(h*dpi);let ctx=c.getContext('2d'),box=$('sheet').getBoundingClientRect(),scale=c.width/box.width;ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height)
+for(let img of $('sheet').querySelectorAll('img')){let rect=img.getBoundingClientRect(),x=(rect.left-box.left)*scale,y=(rect.top-box.top)*scale,a=rect.width*scale,b=rect.height*scale,k=(img.style.objectFit==='contain'?Math.min:Math.max)(a/img.naturalWidth,b/img.naturalHeight),u=k*img.naturalWidth,v=k*img.naturalHeight;ctx.save();ctx.beginPath();ctx.rect(x,y,a,b);ctx.clip();ctx.drawImage(img,x+(a-u)/2,y+(b-v)/2,u,v);ctx.restore()}
+c.toBlob(blob=>{if(!blob)return alert('Eksport gagal');let link=document.createElement('a');link.download=($('name').value||'Album')+'-'+(page*2+1)+'-'+(page*2+2)+'.jpg';link.href=URL.createObjectURL(blob);link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)},'image/jpeg',.96)}
+</script></html>
+
+
