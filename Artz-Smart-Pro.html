@@ -1,4 +1,57 @@
-<!doctype html><html lang="ms"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Artz Smart Pro</title>
+<!doctype html><html lang="ms"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="artz-version" content="2.4.0"><title>Artz Smart Pro</title>
+<script id="updater">
+// Kemas kini automatik. Halaman dalam EXE sentiasa dimuat dahulu; jika kemas kini yang lebih
+// baharu sudah dimuat turun, halaman itu diganti sebelum app bermula. Diuji oleh tools/uji.js.
+window.artzUpdate=(booted=>{
+ const feed='https://raw.githubusercontent.com/Firdauspeace/Artz-Smart-Pro/main/'
+ const version=document.querySelector('meta[name="artz-version"]').content
+ const newer=(a,b)=>{a=a.split('.').map(Number);b=b.split('.').map(Number);for(let i=0;i<3;i++)if(a[i]!==b[i])return a[i]>b[i];return false}
+ // ready: versi yang sudah dimuat turun, tries: cubaan yang belum berjaya, bad: versi yang gagal berjalan
+ let state={};try{state=JSON.parse(localStorage.getItem('artzUpdate'))||{}}catch{}
+ const save=o=>{Object.assign(state,o);localStorage.setItem('artzUpdate',JSON.stringify(state))}
+ const store=(mode,run)=>new Promise((ok,no)=>{
+ let open=indexedDB.open('artz-update',1)
+ open.onupgradeneeded=()=>open.result.createObjectStore('page')
+ open.onerror=()=>no(open.error)
+ open.onsuccess=()=>{let db=open.result,t=db.transaction('page',mode),r=run(t.objectStore('page'));t.oncomplete=()=>{db.close();ok(r.result)};t.onabort=()=>{db.close();no(t.error)}}
+ })
+ const drop=()=>{save({bad:state.ready,ready:null,tries:0})}
+ const self={version,started:false,busy:null,
+ get ready(){return state.ready&&newer(state.ready,version)?state.ready:null},
+ start(){self.started=true;if(booted)save({tries:0})},
+ check(){return self.busy??=fetchUpdate().finally(()=>self.busy=null)}}
+ async function get(file){let r=await fetch(feed+file,{cache:'no-store'});if(!r.ok)throw Error(file+' '+r.status);return r}
+ async function fetchUpdate(){
+ let info=await(await get('version.json')).json()
+ if(!newer(info.version,version)||info.version===state.bad)return null
+ if(info.version===state.ready)return state.ready
+ let page=await(await get('Artz-Smart-Pro.html?v='+info.version)).arrayBuffer()
+ let hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',page))].map(b=>b.toString(16).padStart(2,'0')).join('')
+ if(hash!==info.sha256)throw Error('Muat turun tidak lengkap')
+ await store('readwrite',s=>s.put({version:info.version,page},'page'))
+ save({ready:info.version,tries:0});return state.ready
+ }
+ async function boot(){
+ try{
+ let saved=await store('readonly',s=>s.get('page'))
+ if(saved?.version!==state.ready)throw Error('Kemas kini tiada')
+ let html=new TextDecoder().decode(saved.page)
+ window.artzBooted=true;document.open();document.write(html);document.close()
+ // Halaman baharu memanggil start() pada baris terakhirnya. Jika tidak, kembali ke halaman dalam EXE.
+ setTimeout(()=>{if(window.artzUpdate===self||!window.artzUpdate.started){drop();location.reload()}},3000)
+ }catch{save({ready:null,tries:0});location.reload()}
+ }
+ if(!booted&&self.ready){
+ if(state.tries>=2)drop()
+ else try{
+ save({tries:(state.tries||0)+1})
+ addEventListener('load',()=>setTimeout(boot),{once:true})
+ document.write('<plaintext hidden>') // baki halaman lama menjadi teks biasa, jadi tidak dijalankan
+ }catch{}
+ }
+ return self
+})(window.artzBooted)
+</script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#111722;font:14px "Segoe UI",Arial,sans-serif;--b:#165cf5;--line:#dce2eb}header,.row,footer{display:flex;align-items:center;gap:12px}header{background:white;border-bottom:1px solid var(--line);padding:0 5%;height:76px}strong{font-size:22px;letter-spacing:-1px}span{color:var(--b)}small,p{color:#647287}small{font-size:13px}header small{margin-left:auto}main{max-width:1140px;margin:5vh auto;padding:0 28px}h1{font-size:34px;letter-spacing:-1.4px;margin:0 0 8px}p{margin:0 0 28px;line-height:1.5}.cols{display:grid;grid-template-columns:1.3fr 1fr;gap:22px}section{background:white;border:1px solid var(--line);border-radius:18px;padding:26px;box-shadow:0 4px 12px #17274504}h2{font-size:18px;letter-spacing:-.45px;display:flex;align-items:center;gap:10px;margin:0 0 22px}h2 span{font:600 13px "Segoe UI";background:#ebf2ff;padding:6px 9px;border-radius:8px}button,input,select{font:inherit;color:inherit;border:1px solid var(--line);background:white;border-radius:9px;padding:11px;min-width:0}button{cursor:pointer;font-weight:600}button:hover,.on{border-color:var(--b);color:var(--b);background:#f1f6ff}.primary{background:var(--b);color:white;border:0;padding:14px 24px}.primary:hover{background:#104bd1;color:white}.left{display:flex;flex-direction:column}#drop{flex:1;min-height:336px;background:#f7faff;border:1.5px dashed #aac4fb;border-radius:13px;text-align:center;display:grid;place-items:center;padding:18px}#drop.over{background:#deebff}h3{margin:16px 0 6px;font-size:19px}#drop p{font-size:13px;margin-bottom:20px}label{display:block;font-weight:600;margin:20px 0 9px}.row>*{flex:1}.row{gap:9px}.row i{flex:none;font-style:normal;color:#718097}.templates button{font-size:12px;padding:11px 6px}.mini{display:grid;gap:3px;height:52px;margin:0 auto 8px;width:90%}.mini b{background:#b4c1d5;border-radius:2px}.on b{background:#548aff}.mini b:first-child{filter:brightness(.88)}footer{margin-top:22px;justify-content:space-between;flex-wrap:wrap}#photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(85px,1fr));gap:8px;width:100%;max-height:350px;overflow:auto}#photos button{position:relative;padding:0;overflow:hidden;aspect-ratio:1}img{width:100%;height:100%;object-fit:cover}#photos em{position:absolute;top:4px;right:4px;background:#111a;color:white;border-radius:50%;width:22px;line-height:22px;font-style:normal}#sheet{display:grid;position:relative;background:white;box-shadow:0 10px 32px #16274a20;margin:25px auto;max-width:100%}#sheet:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 48%,#0001 49.95%,#0002 50%,transparent 52%)}#sheet button{min-height:0;padding:0;border:0;border-radius:0;overflow:hidden;background:#edf2fa}#sheet .on{outline:3px solid var(--b)}#sheet img{display:block}#nav{justify-content:center}#nav>*{flex:none}#tools{flex-wrap:wrap}#tools>*{flex:auto}#tools select{width:130px}[hidden]{display:none!important}#msg{color:#ba3222}button:disabled{opacity:.45;cursor:default} @media(max-width:820px){.cols{grid-template-columns:1fr}main{padding:0 14px}section{padding:16px}header small{font-size:11px}#drop{min-height:280px}.row{gap:5px}}
 </style><!-- MediaPipe Person Detection, OpenCV Zoo person_detection_mediapipe_2023mar.onnx, Apache 2.0 --><script type="text/plain" id="bodyLicense">
@@ -534,6 +587,7 @@ body.edit{grid-template-rows:29px 62px minmax(0,1fr)}
 #dimensions{white-space:pre-line;line-height:1.8;margin:12px 0;max-height:200px;overflow:auto}
 #menus #preferences{width:auto;white-space:nowrap;background:#eaf2ff;color:#1253da;margin-left:auto}
 #menus #totals{margin-left:8px}
+#menus #updateReady{width:auto;margin-left:10px;background:#165cf5;color:white;font-weight:600}#menus #updateReady:hover{background:#104bd1}
 #menus{overflow:visible}#menus #preferences:hover{background:#cfe0ff}
 @media(max-width:680px){#menus #preferences{font-size:0}#menus #preferences:after{content:'⚙';font-size:15px}}
 </style>
@@ -1524,6 +1578,15 @@ function chooseTool(name){
  info(name+' · V untuk kembali ke Selection Tool')
 }
 const menus=document.createElement('nav');menus.id='menus';document.body.prepend(menus)
+const updateReady=document.createElement('button');updateReady.id='updateReady';updateReady.hidden=true;updateReady.textContent='Kemas kini sedia · Guna sekarang';updateReady.onclick=newProject
+function showUpdate(v){updateReady.hidden=!v;updateReady.title='Artz Smart Pro '+v}
+async function checkUpdate(){
+ let text=t=>$('helpContent').textContent=t
+ help('Artz Smart Pro '+artzUpdate.version,'Menyemak kemas kini…')
+ if(!window.chrome?.webview)return text('Kemas kini automatik hanya berfungsi dalam app Windows.')
+ try{let v=await artzUpdate.check();showUpdate(v);text(v?'Kemas kini sudah dimuat turun. Ia digunakan apabila app dibuka semula.':'Anda menggunakan versi terkini.')}
+ catch{text('Tidak dapat menyemak kemas kini. Cuba lagi sebentar.')}
+}
 let editorOnly=[],shortcuts=new Map()
 const press=id=>()=>$(id).click()
 const menuData={
@@ -1533,7 +1596,7 @@ const menuData={
  Templates:[['Save Layout as Template…',press('saveLayout')],['My Templates',press('myLayouts')],null,['All Templates',()=>filterTemplates(0)],['Templates without square frames',()=>filterTemplates(1)],['Templates only with 3:2 frame ratios',()=>filterTemplates(2)],null,['Shuffle',press('random')],['Album / Collage',press('collage')]],
  Tools:[...['Selection Tool','Image Frame Tool','Text Tool','Hand Tool','Zoom Tool'].map((t,i)=>[t,()=>chooseTool(t),'VFTHZ'[i]]),null,['Preferences…',()=>showPrefs(),'Ctrl+Shift+P']],
  View:[['Preview',press('preview')],['Print Guides',press('guide')],['Templates Panel',press('tplToggle')],['Reset Panels',()=>{for(let x of ['--tray','--sideW'])$('studio').style.removeProperty(x)}],['Full Screen',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()]],
- Help:[['Keyboard Shortcuts',()=>help('Keyboard Shortcuts','↑ ↓   Tukar susunan\n← →   Tukar hamparan\nCtrl / Shift   Pilih banyak gambar\nKlik ┆ untuk pisah dan ↔ untuk gabung.\nKlik dua kali untuk ubah bingkai. Alt + seret untuk alih gambar.\nCtrl + S   Simpan projek'),'',true],['Check for Updates…',()=>help('Artz Smart Pro','Versi setempat 2.1. Tiada pelayan kemas kini disambungkan.'),'',true],['Submit Feedback…',()=>{let t=prompt('Tulis maklum balas untuk disimpan sebagai fail teks.');if(t)download(new Blob([t]),'Artz-feedback.txt')},'',true],['About Artz Smart Pro',()=>help('Artz Smart Pro 2.1','Editor album setempat · 200 templat album dan 100 templat kolaj.\nMaklum balas disimpan sebagai fail pada komputer anda.'),'',true]]
+ Help:[['Keyboard Shortcuts',()=>help('Keyboard Shortcuts','↑ ↓   Tukar susunan\n← →   Tukar hamparan\nCtrl / Shift   Pilih banyak gambar\nKlik ┆ untuk pisah dan ↔ untuk gabung.\nKlik dua kali untuk ubah bingkai. Alt + seret untuk alih gambar.\nCtrl + S   Simpan projek'),'',true],['Check for Updates…',checkUpdate,'',true],['Submit Feedback…',()=>{let t=prompt('Tulis maklum balas untuk disimpan sebagai fail teks.');if(t)download(new Blob([t]),'Artz-feedback.txt')},'',true],['About Artz Smart Pro',()=>help('Artz Smart Pro '+artzUpdate.version,'Editor album setempat · 200 templat album dan 100 templat kolaj.\nMaklum balas disimpan sebagai fail pada komputer anda.'),'',true]]
 }
 function closeMenus(except){for(let m of menus.children)if(m!==except)m.open=false}
 for(let [name,rows] of Object.entries(menuData)){
@@ -1548,6 +1611,7 @@ for(let [name,rows] of Object.entries(menuData)){
  b.onclick=()=>{closeMenus();fn()};box.append(b)
  }
 }
+menus.append(updateReady)
 document.addEventListener('pointerdown',e=>{if(!menus.contains(e.target))closeMenus()})
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape')closeMenus()
@@ -2109,7 +2173,8 @@ const dictionary={
 'Projek yang dibuka dalam sesi ini':'Projects opened this session','Nama fail disalin.':'Filenames copied.',
 'Pilih gambar dan tetapkan rupa album anda.':'Choose photos and customize your album.',
 
-'Album baharu':'New album','Pilih gambar dan tetapkan rupa album anda.':'Select photos and design your album.','Gambar anda':'Your photos','Seret gambar ke sini':'Drop photos here','Buka projek':'Open project','Pilih gambar dahulu.':'Select photos first.','Tambah gambar':'Add photos','Tetapan album':'Album settings','Nama album':'Album name','Saiz halaman':'Page size','Tinggi × Lebar':'Height × Width','Segi empat sama':'Square','Potret':'Portrait','Landskap':'Landscape','Saiz tersuai':'Custom size','Jenis projek':'Project type','Mula kosong':'Start blank','Susun album':'Create album','Album saya':'My album','Kembali ke Album':'Back to Album','Simpan projek':'Save project','Gambar semasa':'Current photos','Semua gambar':'All photos','Templat semasa':'Current template','Pratonton':'Preview','Projek':'Project','Undur':'Undo','Templat saya':'My templates','Semua templat':'All templates','Tutup templat':'Close templates','Susun pintar':'Smart layout','Templat dengan bilangan gambar berbeza menyusun semula halaman.':'Changing the photo count rebuilds the pages.','Belum ada templat untuk mod ini.':'No saved templates for this mode.','Templat':'Templates','Susun atur':'Layout','Posisi gambar':'Photo position','Buang kosong':'Remove empty','Tambah halaman':'Add page','Lindungi wajah':'Protect faces','foto dengan wajah':'photos with faces','Shuffle Selamat':'Safe shuffle','Foto penuh tanpa suntingan · 5 mm dari lipatan':'Full unedited photos · 5 mm from fold','Samakan jarak':'Even spacing','Simpan templat':'Save template','Saiz album':'Album size','Keluarkan gambar':'Remove photo','Tetapan':'Settings','Jarak':'Spacing','Latar belakang':'Background','Panduan cetak':'Print guides','Merah · garisan potong':'Red · trim','Biru · zon selamat':'Blue · safe zone','Pilih gambar':'Select photos','Zum':'Zoom','Alih gambar dalam bingkai':'Move photo inside frame','Alih seluruh bingkai':'Move frame','Selesai':'Done','Crop & Laras':'Crop & Adjust','Kunci gambar':'Lock photo','Buka kunci':'Unlock','Muat sepenuhnya':'Fit photo','Isi bingkai':'Fill frame','Seret dalam bingkai untuk mengalih gambar. Klik dua bingkai untuk bertukar tempat. Kunci melindungi gambar semasa Shuffle.':'Drag to pan. Click two frames to swap photos. Lock to keep a photo in its slot.','Ctrl / Shift + klik untuk pilih bingkai. Tahan Space untuk abaikan snap.':'Ctrl / Shift + click to select frames. Hold Space to bypass snapping.','Belum digunakan':'Unused','Digunakan':'Used','Klik gambar untuk mengedit.':'Click a photo to edit.','Klik gambar kedua untuk bertukar tempat.':'Click a second photo to swap.','Tekan lagi untuk susunan lain':'Press again for another layout','gambar digunakan':'photos used','dipilih':'selected','Tutup':'Close','Kolaj':'Collage','kolaj':'collage','Hamparan':'Spread','hamparan':'spreads','Halaman':'Page','halaman':'pages','gambar':'photos','Gambar':'Photo','inci':'in','Persediaan':'Setup','Saiz projek':'Project size','Preset sendiri':'Custom presets','Pilih preset':'Choose preset','Simpan preset':'Save preset','Padam':'Delete','Ukuran':'Measure','Satu halaman':'Single page','Seluruh hamparan':'Full spread','Hamparan penuh':'Full spread','Lebar':'Width','Tinggi':'Height','Potong kiri':'Crop left','Potong kanan':'Crop right','Potong atas':'Crop top','Potong bawah':'Crop bottom','Putaran':'Rotation','Kelegapan':'Opacity','Bingkai':'Border','Warna bingkai':'Border colour','Teks pada gambar':'Photo caption','Set semula':'Reset','Kiri / kanan':'Left / right','Atas / bawah':'Top / bottom','Dalam':'Inside','Zon selamat':'Safe zone','Potong':'Trim','Mula':'First','Akhir':'Last','Benarkan bingkai merentasi lipatan':'Allow frames across fold','Gunakan':'Apply','Batal':'Cancel','Saiz satu halaman antara 1 hingga 40 inci. Digunakan pada seluruh projek.':'Page size 1–40 inches. Applies to the entire project.','Seret gambar untuk alih. Seret bucu atau gunakan roda tetikus untuk zum.':'Drag to pan. Zoom with a corner or the mouse wheel.',
+'Album baharu':'New album','Pilih gambar dan tetapkan rupa album anda.':'Select photos and design your album.','Gambar anda':'Your photos','Seret gambar ke sini':'Drop photos here','Buka projek':'Open project','Pilih gambar dahulu.':'Select photos first.','Tambah gambar':'Add photos','Tetapan album':'Album settings','Nama album':'Album name','Saiz halaman':'Page size','Tinggi × Lebar':'Height × Width','Segi empat sama':'Square','Potret':'Portrait','Landskap':'Landscape','Saiz tersuai':'Custom size','Jenis projek':'Project type','Mula kosong':'Start blank','Susun album':'Create album','Album saya':'My album','Kembali ke Album':'Back to Album','Simpan projek':'Save project','Gambar semasa':'Current photos','Semua gambar':'All photos','Templat semasa':'Current template','Pratonton':'Preview','Projek':'Project','Undur':'Undo','Templat saya':'My templates','Semua templat':'All templates','Tutup templat':'Close templates','Susun pintar':'Smart layout','Templat dengan bilangan gambar berbeza menyusun semula halaman.':'Changing the photo count rebuilds the pages.','Belum ada templat untuk mod ini.':'No saved templates for this mode.','Templat':'Templates','Susun atur':'Layout','Posisi gambar':'Photo position','Buang kosong':'Remove empty','Tambah halaman':'Add page','Lindungi wajah':'Protect faces','foto dengan wajah':'photos with faces','Shuffle Selamat':'Safe shuffle','Foto penuh tanpa suntingan · 5 mm dari lipatan':'Full unedited photos · 5 mm from fold','Samakan jarak':'Even spacing','Simpan templat':'Save template','Saiz album':'Album size','Keluarkan gambar':'Remove photo','Tetapan':'Settings','Jarak':'Spacing','Latar belakang':'Background','Panduan cetak':'Print guides','Merah · garisan potong':'Red · trim','Biru · zon selamat':'Blue · safe zone','Pilih gambar':'Select photos','Zum':'Zoom','Alih gambar dalam bingkai':'Move photo inside frame','Alih seluruh bingkai':'Move frame','Selesai':'Done','Crop & Laras':'Crop & Adjust','Kunci gambar':'Lock photo','Buka kunci':'Unlock','Muat sepenuhnya':'Fit photo','Isi bingkai':'Fill frame','Seret dalam bingkai untuk mengalih gambar. Klik dua bingkai untuk bertukar tempat. Kunci melindungi gambar semasa Shuffle.':'Drag to pan. Click two frames to swap photos. Lock to keep a photo in its slot.','Ctrl / Shift + klik untuk pilih bingkai. Tahan Space untuk abaikan snap.':'Ctrl / Shift + click to select frames. Hold Space to bypass snapping.','Belum digunakan':'Unused','Digunakan':'Used','Klik gambar untuk mengedit.':'Click a photo to edit.','Klik gambar kedua untuk bertukar tempat.':'Click a second photo to swap.','Tekan lagi untuk susunan lain':'Press again for another layout','gambar digunakan':'photos used','dipilih':'selected','Tutup':'Close','Kolaj':'Collage','kolaj':'collage','Hamparan':'Spread','hamparan':'spreads','Halaman':'Page','halaman':'pages','gambar':'photos','Gambar':'Photo','inci':'in','Persediaan':'Setup','Saiz projek':'Project size','Preset sendiri':'Custom presets','Pilih preset':'Choose preset','Simpan preset':'Save preset','Padam':'Delete','Ukuran':'Measure','Satu halaman':'Single page','Seluruh hamparan':'Full spread','Hamparan penuh':'Full spread','Lebar':'Width','Tinggi':'Height','Potong kiri':'Crop left','Potong kanan':'Crop right','Potong atas':'Crop top','Potong bawah':'Crop bottom','Putaran':'Rotation','Kelegapan':'Opacity','Bingkai':'Border','Warna bingkai':'Border colour','Teks pada gambar':'Photo caption','Set semula':'Reset','Kiri / kanan':'Left / right','Atas / bawah':'Top / bottom','Dalam':'Inside','Zon selamat':'Safe zone','Potong':'Trim','Mula':'First','Akhir':'Last','Benarkan bingkai merentasi lipatan':'Allow frames across fold','Kemas kini sedia · Guna sekarang':'Update ready · Apply now','Menyemak kemas kini…':'Checking for updates…','Kemas kini automatik hanya berfungsi dalam app Windows.':'Automatic updates only work in the Windows app.','Kemas kini sudah dimuat turun. Ia digunakan apabila app dibuka semula.':'The update is downloaded. It is applied when the app is reopened.','Anda menggunakan versi terkini.':'You are using the latest version.','Tidak dapat menyemak kemas kini. Cuba lagi sebentar.':'Could not check for updates. Try again shortly.',
+'Gunakan':'Apply','Batal':'Cancel','Saiz satu halaman antara 1 hingga 40 inci. Digunakan pada seluruh projek.':'Page size 1–40 inches. Applies to the entire project.','Seret gambar untuk alih. Seret bucu atau gunakan roda tetikus untuk zum.':'Drag to pan. Zoom with a corner or the mouse wheel.',
 'Nama fail':'File name','Folder eksport':'Export folder','Pilih folder':'Choose folder','Muat turun pelayar':'Browser downloads','Eksport untuk cetakan':'Export for print','Profil warna':'Colour profile','Resolusi':'Resolution','Kualiti JPG':'JPEG quality','Julat eksport':'Output range','Semua hamparan':'All spreads','Semasa sahaja':'Current only','Julat tidak sah':'Invalid range','Julat':'Range','Eksport halaman tunggal':'Export as single pages','Dimensi output':'Output dimensions','halaman output':'output pages','Had 8,000 px / 33 MP setiap hamparan':'Limit 8,000 px / 33 MP per spread','Eksport selesai':'Export complete','Eksport':'Export','Umum':'General','Interaksi':'Interaction','Inspektor':'Inspector','Kualiti imej':'Image quality','Prestasi':'Performance','Lain-lain':'Misc.','Folder projek lalai':'Default project directory','Folder pilihan aktif untuk sesi ini.':'Selected folders apply to this session.','Benarkan gambar digunakan berulang kali':'Allow image reuse','Kumpulkan import mengikut folder':'Group imports by folder','Import folder':'Import folder','Papar senarai fail selepas eksport':'Show file list after export','Paparkan panduan cetak':'Show print guides','semasa Shuffle':'during Shuffle','Animasi pertukaran templat dan halaman':'Animate template and page changes','Guna foto resolusi tinggi dalam editor':'Load high resolution photos in editor','Kosongkan cache':'Clear cache','Tetapkan semula pilihan':'Reset preferences','Semua folder':'All folders','Semua':'All','Membaca gambar':'Reading photos','Membuka gambar':'Opening photos','Memproses':'Processing','Projek disimpan':'Project saved','Pengesan asas':'Basic detector','Nama templat':'Template name','Nama preset':'Preset name','Nama projek':'Project name','Folder tidak tersedia. Muat turun pelayar akan digunakan.':'Folder access unavailable. Browser downloads will be used.'
 }
 const menuMalay={'File':'Fail','Edit':'Sunting','Frame':'Bingkai','Templates':'Templat','Tools':'Alat','View':'Paparan','Help':'Bantuan','New Project…':'Projek baharu…','Open Project…':'Buka projek…','Open Recent Project':'Projek terkini','Save':'Simpan','Save As…':'Simpan sebagai…','Import Images…':'Import gambar…','Export…':'Eksport…','Quit':'Keluar','Undo':'Undur','Redo':'Buat semula','Cut':'Potong','Copy':'Salin','Copy Filename(s)':'Salin nama fail','Paste':'Tampal','Delete':'Padam','Select All':'Pilih semua','Deselect All':'Batal pilihan','Crop & Adjust…':'Crop & Laras…','Fit / Fill':'Muat / Penuh','Lock / Unlock':'Kunci / Buka','Remove Image':'Keluarkan gambar','Save Layout as Template…':'Simpan templat…','My Templates':'Templat saya','All Templates':'Semua templat','Templates without square frames':'Tanpa bingkai petak','Templates only with 3:2 frame ratios':'Bingkai 3:2 sahaja','Album / Collage':'Album / Kolaj','Selection Tool':'Pilih','Image Frame Tool':'Bingkai gambar','Text Tool':'Teks','Hand Tool':'Tangan','Zoom Tool':'Zum','Preferences…':'Tetapan…','Preview':'Pratonton','Print Guides':'Panduan cetak','Templates Panel':'Panel templat','Reset Panels':'Reset panel','Full Screen':'Skrin penuh','Keyboard Shortcuts':'Pintasan papan kekunci','Check for Updates…':'Semak kemas kini…','Submit Feedback…':'Maklum balas…','About Artz Smart Pro':'Tentang Artz Smart Pro'}
@@ -2135,6 +2200,8 @@ function translateAll(root=document.body){
 }
 new MutationObserver(records=>{for(let r of records){if(r.type==='characterData')localize(r.target);else for(let node of r.addedNodes)translateAll(node)}}).observe(document.body,{subtree:true,childList:true,characterData:true})
 setPrefs()
+artzUpdate.start()
+if(window.chrome?.webview)artzUpdate.check().then(showUpdate).catch(()=>{})
 
 
 </script></html>

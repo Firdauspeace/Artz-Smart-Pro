@@ -1,9 +1,24 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Mono.Cecil;
 
-// Guna: bina-exe <fail.exe> <fail.html>
-// Tukar halaman "App" di dalam EXE dengan HTML yang diberi. Bahagian lain EXE dikekalkan.
-var (exe, html) = (args[0], args[1]);
+// Guna: bina-exe <fail.exe> <fail.html> <version.json>
+// Tukar halaman "App" di dalam EXE dengan HTML yang diberi (bahagian lain EXE dikekalkan),
+// kemudian tulis version.json yang dibaca oleh app di PC untuk mencari kemas kini.
+var (exe, html, feed) = (args[0], args[1], args[2]);
 var page = File.ReadAllBytes(html);
+var hash = Convert.ToHexString(SHA256.HashData(page)).ToLowerInvariant();
+var version = Regex.Match(Encoding.UTF8.GetString(page), "<meta name=\"artz-version\" content=\"(\\d+\\.\\d+\\.\\d+)\">").Groups[1].Value;
+if (version == "") throw new Exception("Nombor versi (artz-version) tiada dalam " + html);
+if (File.Exists(feed))
+{
+    var last = JsonDocument.Parse(File.ReadAllText(feed)).RootElement;
+    if (last.GetProperty("sha256").GetString() != hash && Version.Parse(version) <= Version.Parse(last.GetProperty("version").GetString()!))
+        throw new Exception($"HTML berubah tetapi versi masih {version}. Naikkan artz-version dalam {html}.");
+}
+
 var before = Read(exe);
 var resources = before.MainModule.Resources;
 var index = resources.ToList().FindIndex(r => r.Name == "App");
@@ -24,7 +39,8 @@ try
     File.Move(temp, exe, true);
 }
 finally { File.Delete(temp); }
-Console.WriteLine($"Siap: {exe} kini mengandungi {html} ({page.Length} bait)");
+File.WriteAllText(feed, JsonSerializer.Serialize(new { version, sha256 = hash }) + "\n");
+Console.WriteLine($"Siap: {exe} dan {feed} kini versi {version} ({page.Length} bait)");
 
 static AssemblyDefinition Read(string path) => AssemblyDefinition.ReadAssembly(path, new ReaderParameters { InMemory = true });
 static Dictionary<string, byte[]> Data(AssemblyDefinition a) =>

@@ -1,0 +1,2 @@
+# version.json menyimpan SHA-256 fail ini, jadi git tidak boleh menukar hujung barisnya.
+*.html -text
