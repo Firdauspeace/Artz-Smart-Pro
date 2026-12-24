@@ -1,4 +1,4 @@
-<!doctype html><html lang="ms"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="artz-version" content="2.6.1"><title>Artz Smart Pro</title>
+<!doctype html><html lang="ms"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="artz-version" content="2.6.2"><title>Artz Smart Pro</title>
 <script id="updater">
 // Kemas kini automatik. Halaman dalam EXE sentiasa dimuat dahulu; jika kemas kini yang lebih
 // baharu sudah dimuat turun, halaman itu diganti sebelum app bermula. Diuji oleh tools/uji.js.
@@ -501,6 +501,7 @@ aside,#film{background:white;padding:16px;overflow:auto;border:1px solid #e5e9f2
 #studio #selectedCount{padding:3px 9px;background:#165cf5;color:white;border:0}
 #sideGrip{display:none}
 @media(min-width:701px){
+@property --tray{syntax:'*';inherits:false}
 #studio{--side:clamp(200px,var(--sideW,244px),40vw);grid-template-columns:minmax(0,1fr) var(--side)}
 #sideGrip{display:grid;place-items:center;position:absolute;right:calc(var(--side) - 13px);top:0;bottom:0;width:18px;cursor:ew-resize;touch-action:none;z-index:3}
 #sideGrip:after{content:'';justify-self:start;margin-left:2.5px;height:70px;width:5px;border-radius:5px;background:#8295b1}
@@ -742,8 +743,8 @@ function toneItems(){
 }
 function showTone(){
  let list=toneItems(),t=toneOf(list[0]||{}),key=JSON.stringify(t)
- $('toneFor').textContent=sel>=0?(editing&&group.length>1?group.length+' gambar':'Gambar '+(sel-base()+1)):'hamparan ini'
- for(let [k] of tones){$(k).value=t[k];$('o'+k).textContent=t[k]>0?'+'+t[k]:t[k];$(k).disabled=!list.length||k==='sat'&&t.bw}
+ put($('toneFor'),sel>=0?(editing&&group.length>1?group.length+' gambar':'Gambar '+(sel-base()+1)):'hamparan ini')
+ for(let [k] of tones){$(k).value=t[k];put($('o'+k),t[k]>0?'+'+t[k]:t[k]);$(k).disabled=!list.length||k==='sat'&&t.bw}
  $('look').value=[...looks,...looksMine].find(o=>JSON.stringify(o.v)===key)?.name||''
  $('dropLook').disabled=!looksMine.some(o=>o.name===$('look').value)
  for(let id of ['look','saveLook','tonePage','toneAll','bw'])$(id).disabled=!list.length
@@ -1072,10 +1073,47 @@ async function draw(book=false){
 }
 function controls(){
  $('out').disabled=sel<0||s.items[sel]?.lock;let p=s.items[sel];for(let id of ['customCrop','zoom','lock','fit','auto'])$(id).disabled=!p
- $('which').textContent=p?'Gambar '+(sel+1):'Pilih gambar'
- $('lock').textContent=p?.lock?'Buka kunci':'Kunci gambar';$('fit').textContent=p?.fit?'Isi bingkai':'Muat sepenuhnya'
- $('zoom').value=p?.z||1;$('zo').textContent=Math.round($('zoom').value*100)+'%'
- showTone();$('mo').textContent=s.margin+'%';$('go').textContent=s.gap+'%'
+ put($('which'),p?'Gambar '+(sel+1):'Pilih gambar')
+ put($('lock'),p?.lock?'Buka kunci':'Kunci gambar');put($('fit'),p?.fit?'Isi bingkai':'Muat sepenuhnya')
+ $('zoom').value=p?.z||1;put($('zo'),Math.round($('zoom').value*100)+'%')
+ showTone();put($('mo'),s.margin+'%');put($('go'),s.gap+'%')
+}
+// Butang foto kekal antara refresh dan hanya bahagian yang berubah ditulis, supaya gambar tidak dinyahkod semula pada setiap klik.
+const tiles=new WeakMap(),chips=new WeakMap(),cuts=[],joins=[]
+function tile(a,id){
+ let t=tiles.get(a);if(t?.id===id&&t.thumb===a.thumb)return t
+ let b=document.createElement('button'),label=document.createElement('b'),at=()=>s.items.findIndex(x=>x.id===id)
+ b.innerHTML='<img draggable="false" loading="lazy" src="'+a.thumb+'">';b.append(label)
+ b.onclick=e=>pickAsset(e,id);b.ondblclick=()=>{clearPick();if(at()<0)insert(id);startFrame(at())}
+ draggable(b,id,'library');tiles.set(a,t={id,thumb:a.thumb,b,label});return t
+}
+function chip(a,id,n){
+ let list=chips.get(a);if(!list)chips.set(a,list=[])
+ let c=list[n];if(c?.id===id&&c.thumb===a.thumb)return c
+ let b=document.createElement('button'),img=new Image(),tag=document.createElement('span')
+ img.draggable=false;img.src=a.thumb;tag.className='pg';b.append(img)
+ c=list[n]={id,thumb:a.thumb,b,img,tag,i:-1}
+ b.onclick=()=>{let page=owner(c.i);if(page!==s.page)turn(page-s.page);else select(c.i)}
+ draggable(b,id,'active');return c
+}
+function cutAt(i){
+ if(!cuts[i]){let b=cuts[i]=document.createElement('button');b.className='cut';b.textContent='┆';b.title='Pisahkan di sini';b.onclick=()=>{let page=owner(i);splitPage(page,i-base(page))}}
+ return cuts[i]
+}
+function joinAt(page){
+ if(!joins[page]){let b=joins[page]=document.createElement('button');b.className='join';b.title='Gabung dua hamparan';b.textContent='↔';b.onclick=()=>mergePage(page)}
+ return joins[page]
+}
+function keep(o,k,v,write){if(o[k]!==v){o[k]=v;write(v)}}
+function fill(box,nodes){
+ if(box.contains(document.activeElement))document.activeElement.blur() // Space dan anak panah milik app, bukan butang yang baru diklik
+ let old=box.children;if(old.length!==nodes.length||nodes.some((n,i)=>old[i]!==n))box.replaceChildren(...nodes)
+}
+// Tulis teks hanya jika berubah. Dalam mod English, node menyimpan terjemahan dan teks asalnya ada dalam originals.
+function put(el,text){
+ text=String(text);let n=el.firstChild,r=n&&originals.get(n)
+ if(n?n.nodeType===3&&!n.nextSibling&&(r&&r.result===n.data?r.src:n.data)===text:!text)return
+ el.textContent=text
 }
 function refresh(){
  stopFrame();clearTimeout(swapTimer);
@@ -1091,16 +1129,15 @@ function refresh(){
  $('tplCount').textContent=lib[s.mode].filter(t=>allowed(t)).length
  $('prev').disabled=!s.page;$('next').disabled=s.page===count()-1
  $('countAll').textContent='Semua gambar · '+assets.length
- let strip=$('strip'),scroll=strip.scrollTop;strip.replaceChildren()
+ let strip=$('strip'),scroll=strip.scrollTop
  let used=new Map(s.items.map((p,i)=>[p.id,i]))
- assets.forEach((a,id)=>{
- let i=used.get(id),b=document.createElement('button')
- b.className=i===sel?'on':i==null?'':owner(i)===s.page?'here':'used'
- b.title=a.name+' · '+(i==null?'Tambah ke halaman':('Digunakan di '+(owner(i)+1)))
- b.innerHTML='<img draggable="false" loading="lazy" src="'+a.thumb+'"><b>'+(a.client?'<u>♥</u> ':'')+(id+1)+(i==null?' ＋':' ✓')+'</b>'
- b.onclick=e=>pickAsset(e,id);b.ondblclick=()=>{clearPick();if(i==null)insert(id);startFrame(s.items.findIndex(x=>x.id===id))}
- draggable(b,id,'library');strip.append(b)
- })
+ fill(strip,assets.map((a,id)=>{
+ let i=used.get(id),t=tile(a,id)
+ keep(t,'cls',i===sel?'on':i==null?'':owner(i)===s.page?'here':'used',v=>t.b.className=v)
+ keep(t,'title',a.name+' · '+(i==null?'Tambah ke halaman':('Digunakan di '+(owner(i)+1))),v=>t.b.title=v)
+ keep(t,'text',(a.client?'<u>♥</u> ':'')+(id+1)+(i==null?' ＋':' ✓'),v=>t.label.innerHTML=v)
+ return t.b
+ }))
  updateCategories();filterStrip();strip.scrollTop=scroll;markPicks();controls();gallery();showSpread();draw();info(sel>=0?'Klik gambar kedua untuk bertukar tempat.':'Klik gambar untuk mengedit.')
 }
 function select(i){
@@ -1362,20 +1399,21 @@ function showSpread(){
  $('details').textContent=title()
  $('measure').textContent=(s.mode?'Kolaj':leaves()===2?'Hamparan':'Halaman')+' · '+ +s.h.toFixed(2)+' × '+ +(s.w*leaves()).toFixed(2)+' inci'
  $('index').textContent=!len()?'—':s.tpl[s.page]?.custom?'Custom':(s.mode?'K':'A')+String(s.tpl[s.page]+1).padStart(3,'0')
- let bar=$('activeStrip'),sx=bar.scrollLeft;bar.replaceChildren()
+ let bar=$('activeStrip'),sx=bar.scrollLeft,nodes=[],seen=new Map()
  for(let page=0;page<count();page++){
- if(page){let line=document.createElement('button');line.className='join';line.title='Gabung dua hamparan';line.textContent='↔';line.onclick=()=>mergePage(page);bar.append(line)}
- if(!len(page)){let blank=document.createElement('button');blank.classList.toggle('other',page!==s.page);blank.textContent='＋ '+(page+1);blank.title=s.names[page];blank.onclick=()=>turn(page-s.page);bar.append(blank)}
- 
+ if(page)nodes.push(joinAt(page))
+ if(!len(page)){let blank=document.createElement('button');blank.classList.toggle('other',page!==s.page);blank.textContent='＋ '+(page+1);blank.title=s.names[page];blank.onclick=()=>turn(page-s.page);nodes.push(blank)}
  for(let i=base(page);i<base(page)+len(page);i++){
- if(i>base(page)){let cut=document.createElement('button');cut.className='cut';cut.textContent='┆';cut.title='Pisahkan di sini';cut.onclick=()=>splitPage(page,i-base(page));bar.append(cut)}
- let b=document.createElement('button'),a=assets[s.items[i].id]
- b.title=a.name;b.classList.toggle('on',i===sel)
- let img=new Image();img.draggable=false;img.src=a.thumb;img.style.filter=tone(s.items[i]);b.append(img);b.classList.toggle('other',page!==s.page)
- if(i===base(page)){let tag=document.createElement('span');tag.className='pg';tag.textContent=page+1+(s.names[page]?' · '+s.names[page]:'');b.append(tag)}
- b.onclick=()=>{if(page!==s.page)turn(page-s.page);else select(i)}
- draggable(b,s.items[i].id,'active');bar.append(b)
+ if(i>base(page))nodes.push(cutAt(i))
+ let id=s.items[i].id,a=assets[id],n=seen.get(id)||0,c=chip(a,id,n)
+ seen.set(id,n+1);c.i=i
+ keep(c,'title',a.name,v=>c.b.title=v)
+ keep(c,'cls',[i===sel?'on':'',page!==s.page?'other':''].filter(Boolean).join(' '),v=>c.b.className=v)
+ keep(c,'tone',tone(s.items[i]),v=>c.img.style.filter=v)
+ keep(c,'page',i===base(page)?page+1+(s.names[page]?' · '+s.names[page]:''):'',v=>{c.tag.textContent=v;v?c.b.append(c.tag):c.tag.remove()})
+ nodes.push(c.b)
  }}
+ fill(bar,nodes)
  bar.scrollLeft=sx
  let active=bar.querySelector('button:not(.other,.cut,.join)')
  if(active&&bar.dataset.page!==String(s.page)){bar.scrollLeft=active.offsetLeft-bar.offsetLeft-20;bar.dataset.page=s.page}
@@ -1472,8 +1510,9 @@ let panels={}
 try{panels=JSON.parse(localStorage.getItem('artz-panels-v1'))||{}}catch{}
 function showPanels(){
  let h=+panels.tray,w=+panels.side
- $('studio').style.removeProperty('--tray');$('studio').style.removeProperty('--sideW')
- if(h>0)$('studio').style.setProperty('--tray','clamp(126px,'+h+'px,max(160px,100vh - 300px))')
+ $('studio').style.removeProperty('--sideW')
+ // --tray tidak diwarisi (@property), jadi menarik panel tidak mengira semula gaya setiap foto
+ for(let el of [$('studio'),$('film')])h>0?el.style.setProperty('--tray','clamp(126px,'+h+'px,max(160px,100vh - 300px))'):el.style.removeProperty('--tray')
  if(w>0)$('studio').style.setProperty('--sideW',w+'px')
 }
 function keepPanels(){try{localStorage.setItem('artz-panels-v1',JSON.stringify(panels))}catch{}}
@@ -1873,7 +1912,7 @@ function moveFrame(e){
  let a=d.a.slice()
  for(let j of d.group){let [l,t,u,v]=d.a[j],sx=(r-x)/w,sy=(b-y)/h;a[j]=[x+(l-d.bounds[0])*sx,y+(t-d.bounds[1])*sy,u*sx,v*sy]}
  if(noCross&&a.some(([l,t,u])=>l<.499999&&l+u>.500001))return
- s.tpl[s.page]=customLayout(a);$('index').textContent='Custom'
+ s.tpl[s.page]=customLayout(a);put($('index'),'Custom')
  }
  controls();draw()
 }
@@ -2468,7 +2507,17 @@ const dictionary={
 const menuMalay={'File':'Fail','Edit':'Sunting','Frame':'Bingkai','Templates':'Templat','Tools':'Alat','View':'Paparan','Help':'Bantuan','New Project…':'Projek baharu…','Open Project…':'Buka projek…','Open Recent Project':'Projek terkini','Save':'Simpan','Save As…':'Simpan sebagai…','Import Images…':'Import gambar…','Import Folder…':'Import folder…','Client Selection…':'Pilihan klien…','Black & White':'Hitam putih','Rename Spread…':'Namakan hamparan…','Studio Branding…':'Branding studio…','Export…':'Eksport…','Quit':'Keluar','Undo':'Undur','Redo':'Buat semula','Cut':'Potong','Copy':'Salin','Copy Filename(s)':'Salin nama fail','Paste':'Tampal','Delete':'Padam','Select All':'Pilih semua','Deselect All':'Batal pilihan','Crop & Adjust…':'Crop & Laras…','Fit / Fill':'Muat / Penuh','Lock / Unlock':'Kunci / Buka','Remove Image':'Keluarkan gambar','Save Layout as Template…':'Simpan templat…','My Templates':'Templat saya','All Templates':'Semua templat','Templates without square frames':'Tanpa bingkai petak','Templates only with 3:2 frame ratios':'Bingkai 3:2 sahaja','Album / Collage':'Album / Kolaj','Selection Tool':'Pilih','Image Frame Tool':'Bingkai gambar','Text Tool':'Teks','Hand Tool':'Tangan','Zoom Tool':'Zum','Preferences…':'Tetapan…','Preview':'Pratonton','Print Guides':'Panduan cetak','Templates Panel':'Panel templat','Reset Panels':'Reset panel','Full Screen':'Skrin penuh','Keyboard Shortcuts':'Pintasan papan kekunci','Check for Updates…':'Semak kemas kini…','Submit Feedback…':'Maklum balas…','About Artz Smart Pro':'Tentang Artz Smart Pro'}
 const langKeys=Object.keys(dictionary).sort((a,b)=>b.length-a.length)
 const pattern=new RegExp('(?<![a-zA-Z])('+langKeys.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(?![a-zA-Z])','g')
-function tr(str){return prefs.language==='en'?String(str).replace(pattern,t=>dictionary[t]).replace(/\b1 spreads\b/g,'1 spread').replace(/\b1 output pages\b/g,'1 output page'):str}
+const translated=new Map()
+function tr(str){
+ if(prefs.language!=='en')return str
+ str=String(str);let out=translated.get(str)
+ if(out==null){
+ out=str.replace(pattern,t=>dictionary[t]).replace(/\b1 spreads\b/g,'1 spread').replace(/\b1 output pages\b/g,'1 output page')
+ if(translated.size>3000)translated.clear()
+ translated.set(str,out)
+ }
+ return out
+}
 const originals=new WeakMap()
 for(let method of ['alert','prompt','confirm']){
  let native=window[method].bind(window);window[method]=(msg,...args)=>native(tr(msg),...args)

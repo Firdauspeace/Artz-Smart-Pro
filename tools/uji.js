@@ -163,6 +163,19 @@ const tests = {
     await p.reload(); await e.addPhotos(24); await p.selectOption('#qty', '8'); await p.click('#start') // app dibuka semula
     equal((await size()).join(), chosen); await p.evaluate(() => resetPanels('tray', 'side')); equal((await size()).join(), first); equal(e.errors.join(), '')
   },
+  'kelajuan: klik tidak membina semula foto, seret tidak menulis semula label': async b => {
+    const e = await open(b), p = e.page; await e.version(current); await e.addPhotos(24); await p.selectOption('#qty', '8')
+    await p.evaluate(() => { prefs.language = 'en'; setPrefs() }); await p.click('#start'); await p.waitForTimeout(200)
+    const out = await p.evaluate(async () => {
+      const wait = () => new Promise(r => setTimeout(r, 60)), nodes = () => [...$('strip').children, ...$('activeStrip').children]
+      const before = nodes(); select(2); await wait(); const kept = nodes().every((n, i) => n === before[i]); turn(1); await wait()
+      const keptPage = nodes().every((n, i) => n === before[i]); startFrame(base()); await wait()
+      let writes = 0; const seen = new MutationObserver(r => writes += r.filter(x => x.target.closest?.('aside') || x.target.parentElement?.closest('aside')).length)
+      seen.observe(document.body, { subtree: true, childList: true, characterData: true }); for (let i = 0; i < 5; i++) { controls(); draw() } await wait(); seen.disconnect()
+      const english = $('which').textContent; prefs.language = 'ms'; setPrefs(); await wait(); return { kept, keptPage, writes, english, malay: $('which').textContent }
+    })
+    equal(JSON.stringify(out), JSON.stringify({ kept: true, keptPage: true, writes: 0, english: 'Photo 9', malay: 'Gambar 9' })); equal(e.errors.join(), '')
+  },
   'pilihan klien: senarai daripada gallery dipadankan dengan foto': async b => {
     const e = await open(b), p = e.page; await e.version(current)
     const files = ['IMG_0001.jpg', 'IMG_0012.JPG', 'IMG_0045.png', 'Ali & Siti-7.jpg']
