@@ -1,4 +1,4 @@
-// Uji halaman di dalam Artz-Smart-Pro.exe, dalam Chromium. Guna: node tools/uji.js
+// Uji halaman di dalam Artz-Smart-Pro.exe, dalam Chromium. Guna: node tools/uji.js [sebahagian nama ujian]
 // EXE tidak boleh dijalankan di Linux, jadi ujian ini meniru bekas WebView2 dan pelayan kemas kini.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto')
 const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f))
@@ -140,6 +140,29 @@ const tests = {
     // Projek daripada versi lama tidak ada nama hamparan.
     await p.evaluate(async () => { delete s.names; await load(new File([project()], 'lama.artz')) }); equal(await names(), '||'); equal(e.errors.join(), '')
   },
+  'pemegang panel: boleh ditarik ke semua arah dan kekal selepas minimize dan buka semula': async b => {
+    const e = await open(b), p = e.page; await e.version(current); await p.setViewportSize({ width: 1920, height: 1000 }); await e.addPhotos(24)
+    await p.selectOption('#qty', '8'); await p.click('#start'); const wrong = []
+    const size = () => p.evaluate(() => [$('film').offsetHeight, document.querySelector('#workspace aside:last-child').offsetWidth])
+    const first = (await size()).join()
+    // Seret dari titik `at` pemegang (0 hingga 1) dan semak panel berubah sebanyak jarak tetikus.
+    const pull = async (id, by, at, note) => {
+      const box = await p.locator('#' + id).boundingBox(), side = id === 'sideGrip', x = box.x + (side ? 5 : box.width * at), y = box.y + (side ? box.height * at : 5), from = (await size())[+side]
+      await p.mouse.move(x, y); await p.mouse.down()
+      for (let i = 1; i <= 8; i++) await p.mouse.move(x + (side ? by * i / 8 : 0), y + (side ? 0 : by * i / 8))
+      await p.mouse.up(); await p.waitForTimeout(60); const moved = (await size())[+side] - from
+      if (Math.abs(moved + by) > 7) wrong.push(`${id} ${by} (${note}): bergerak ${-moved}`)
+    }
+    for (const at of [.3, .5]) { await pull('grip', -200, at, 'naik'); await pull('grip', -120, at, 'naik lagi'); await pull('grip', 300, at, 'turun') }
+    for (const at of [.3, .75, .95]) { await pull('sideGrip', -200, at, 'lebar'); await pull('sideGrip', 180, at, 'kecil') }
+    await p.evaluate(() => getSelection().selectAllChildren(document.body)) // teks yang terpilih tidak boleh ikut terseret
+    for (const at of [.3, .75]) { await pull('sideGrip', -150, at, 'teks terpilih'); await pull('sideGrip', 150, at, 'teks terpilih') }
+    await pull('grip', -200, .5, 'teks terpilih'); equal(wrong.join('; '), '')
+    const chosen = (await size()).join(); await p.setViewportSize({ width: 160, height: 28 }); await p.waitForTimeout(100); await p.setViewportSize({ width: 1920, height: 1000 }); await p.waitForTimeout(100)
+    equal((await size()).join(), chosen); equal(await p.evaluate(() => s.items.length), 24)
+    await p.reload(); await e.addPhotos(24); await p.selectOption('#qty', '8'); await p.click('#start') // app dibuka semula
+    equal((await size()).join(), chosen); await p.evaluate(() => resetPanels('tray', 'side')); equal((await size()).join(), first); equal(e.errors.join(), '')
+  },
   'pilihan klien: senarai daripada gallery dipadankan dengan foto': async b => {
     const e = await open(b), p = e.page; await e.version(current)
     const files = ['IMG_0001.jpg', 'IMG_0012.JPG', 'IMG_0045.png', 'Ali & Siti-7.jpg']
@@ -170,7 +193,7 @@ const tests = {
 }
 
 ;(async () => {
-  const browser = await chromium.launch(), queue = Object.entries(tests); let failed = 0
+  const browser = await chromium.launch(), queue = Object.entries(tests).filter(([name]) => name.includes(process.argv[2] || '')); let failed = 0
   await Promise.all(Array.from({ length: 4 }, async () => {
     for (let next; next = queue.shift();) {
       const [name, run] = next, opened = []

@@ -1,4 +1,4 @@
-<!doctype html><html lang="ms"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="artz-version" content="2.6.0"><title>Artz Smart Pro</title>
+<!doctype html><html lang="ms"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="artz-version" content="2.6.1"><title>Artz Smart Pro</title>
 <script id="updater">
 // Kemas kini automatik. Halaman dalam EXE sentiasa dimuat dahulu; jika kemas kini yang lebih
 // baharu sudah dimuat turun, halaman itu diganti sebelum app bermula. Diuji oleh tools/uji.js.
@@ -502,8 +502,8 @@ aside,#film{background:white;padding:16px;overflow:auto;border:1px solid #e5e9f2
 #sideGrip{display:none}
 @media(min-width:701px){
 #studio{--side:clamp(200px,var(--sideW,244px),40vw);grid-template-columns:minmax(0,1fr) var(--side)}
-#sideGrip{display:grid;place-items:center;position:absolute;right:calc(var(--side) - 5px);top:0;bottom:0;width:10px;cursor:ew-resize;touch-action:none;z-index:3}
-#sideGrip:after{content:'';height:70px;width:5px;border-radius:5px;background:#8295b1}
+#sideGrip{display:grid;place-items:center;position:absolute;right:calc(var(--side) - 13px);top:0;bottom:0;width:18px;cursor:ew-resize;touch-action:none;z-index:3}
+#sideGrip:after{content:'';justify-self:start;margin-left:2.5px;height:70px;width:5px;border-radius:5px;background:#8295b1}
 #sideGrip:hover:after,#sideGrip:focus:after{background:#165cf5}
 }
 </style><style>
@@ -1467,13 +1467,30 @@ async function more(files,place){
 }
 click('importMore',()=>$('more').click())
 $('more').onchange=e=>{let files=[...e.target.files];e.target.value='';if(files.length)busy(()=>more(files,false))}
-function tray(h){$('studio').style.setProperty('--tray',clamp(h,126,Math.max(160,innerHeight-300))+'px')}
-let resizing=false
-$('grip').onpointerdown=e=>{resizing=true;$('grip').setPointerCapture(e.pointerId)}
-$('grip').onpointermove=e=>{if(resizing)tray($('film').getBoundingClientRect().bottom-e.clientY)}
-$('grip').onlostpointercapture=()=>resizing=false
-$('grip').onkeydown=e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){e.stopPropagation();e.preventDefault();tray($('film').offsetHeight+(e.key==='ArrowUp'?20:-20))}}
-window.addEventListener('resize',()=>{if($('studio').style.getPropertyValue('--tray'))tray($('film').offsetHeight)})
+// Saiz panel yang dipilih pengguna. CSS yang mengehadkannya mengikut tetingkap, jadi minimize tidak mengubah pilihan itu.
+let panels={}
+try{panels=JSON.parse(localStorage.getItem('artz-panels-v1'))||{}}catch{}
+function showPanels(){
+ let h=+panels.tray,w=+panels.side
+ $('studio').style.removeProperty('--tray');$('studio').style.removeProperty('--sideW')
+ if(h>0)$('studio').style.setProperty('--tray','clamp(126px,'+h+'px,max(160px,100vh - 300px))')
+ if(w>0)$('studio').style.setProperty('--sideW',w+'px')
+}
+function keepPanels(){try{localStorage.setItem('artz-panels-v1',JSON.stringify(panels))}catch{}}
+function tray(h){panels.tray=clamp(h,126,Math.max(160,innerHeight-300));showPanels()}
+function resetPanels(...names){for(let n of names)delete panels[n];showPanels();keepPanels()}
+// preventDefault menghalang pelayar daripada menyeret foto di bawah tetikus, yang membatalkan tarikan panel.
+function pullGrip(grip,move){
+ grip.onpointerdown=e=>{
+  if(e.button)return
+  e.preventDefault();grip.setPointerCapture(e.pointerId)
+  let stop=new AbortController(),on=(type,f)=>window.addEventListener(type,x=>{if(x.pointerId===e.pointerId)f(x)},{signal:stop.signal}),end=()=>{stop.abort();keepPanels()}
+  on('pointermove',x=>x.buttons?move(x):end());on('pointerup',end);on('pointercancel',end)
+ }
+}
+showPanels()
+pullGrip($('grip'),e=>tray($('film').getBoundingClientRect().bottom-e.clientY))
+$('grip').onkeydown=e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){e.stopPropagation();e.preventDefault();tray($('film').offsetHeight+(e.key==='ArrowUp'?20:-20));keepPanels()}}
 function syncSize(){factor=1;$('unit').value='inci';$('preset').value='';$('w').value=s.w;$('h').value=s.h}
 let preset=$('preset')
 preset.previousElementSibling.textContent='Saiz halaman · Tinggi × Lebar'
@@ -1575,11 +1592,10 @@ click('random',()=>{
  info('Shuffle · '+$('index').textContent+' · Tekan lagi untuk susunan lain')
 })
 let side=$('sideGrip')
-function panelWidth(w){$('studio').style.setProperty('--sideW',clamp(w,200,innerWidth*.4)+'px')}
-side.onpointerdown=e=>{side.setPointerCapture(e.pointerId);e.preventDefault()}
-side.onpointermove=e=>{if(side.hasPointerCapture(e.pointerId))panelWidth($('studio').getBoundingClientRect().right-e.clientX)}
-side.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();e.stopPropagation();panelWidth(document.querySelector('#workspace aside:last-child').offsetWidth+(e.key==='ArrowLeft'?20:-20))}}
-side.ondblclick=()=>$('studio').style.removeProperty('--sideW')
+function panelWidth(w){panels.side=clamp(w,200,innerWidth*.4);showPanels()}
+pullGrip(side,e=>panelWidth($('studio').getBoundingClientRect().right-e.clientX))
+side.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();e.stopPropagation();panelWidth(document.querySelector('#workspace aside:last-child').offsetWidth+(e.key==='ArrowLeft'?20:-20));keepPanels()}}
+side.ondblclick=()=>resetPanels('side')
 
 const defaults={dpi:300,first:0,last:0,cross:true,lines:[3,3,0,5,5,5]}
 function applyDpi(){
@@ -1763,7 +1779,7 @@ const menuData={
  Frame:[['Crop & Adjust…',()=>openCrop()],['Auto Crop',press('auto')],['Fit / Fill',press('fit')],['Lock / Unlock',press('lock')],['Remove Image',press('out')],null,['Black & White',toggleBW,'B']],
  Templates:[['Save Layout as Template…',press('saveLayout')],['My Templates',press('myLayouts')],null,['All Templates',()=>filterTemplates(0)],['Templates without square frames',()=>filterTemplates(1)],['Templates only with 3:2 frame ratios',()=>filterTemplates(2)],null,['Shuffle',press('random')],['Album / Collage',press('collage')]],
  Tools:[...['Selection Tool','Image Frame Tool','Text Tool','Hand Tool','Zoom Tool'].map((t,i)=>[t,()=>chooseTool(t),'VFTHZ'[i]]),null,['Studio Branding…',()=>showPrefs(1),'',true],['Preferences…',()=>showPrefs(),'Ctrl+Shift+P']],
- View:[['Preview',press('preview')],['Print Guides',press('guide')],['Templates Panel',press('tplToggle')],['Reset Panels',()=>{for(let x of ['--tray','--sideW'])$('studio').style.removeProperty(x)}],['Full Screen',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()]],
+ View:[['Preview',press('preview')],['Print Guides',press('guide')],['Templates Panel',press('tplToggle')],['Reset Panels',()=>resetPanels('tray','side')],['Full Screen',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()]],
  Help:[['Keyboard Shortcuts',()=>help('Keyboard Shortcuts','↑ ↓   Tukar susunan\n← →   Tukar hamparan\nCtrl / Shift   Pilih banyak gambar\nKlik ┆ untuk pisah dan ↔ untuk gabung.\nKlik dua kali untuk ubah bingkai. Alt + seret untuk alih gambar.\nB   Hitam putih\nF2   Namakan hamparan\nCtrl + S   Simpan projek'),'',true],['Check for Updates…',checkUpdate,'',true],['Submit Feedback…',()=>{let t=prompt('Tulis maklum balas untuk disimpan sebagai fail teks.');if(t)download(new Blob([t]),'Artz-feedback.txt')},'',true],['About Artz Smart Pro',()=>help('Artz Smart Pro '+artzUpdate.version,'Editor album setempat · 200 templat album dan 100 templat kolaj.\nMaklum balas disimpan sebagai fail pada komputer anda.'),'',true]]
 }
 function closeMenus(except){for(let m of menus.children)if(m!==except)m.open=false}
