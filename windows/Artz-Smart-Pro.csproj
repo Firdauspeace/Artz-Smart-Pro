@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Bekas Windows untuk Artz-Smart-Pro.html. Dibina oleh tools/bina-exe.sh. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net462</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>12.0</LangVersion>
+    <AssemblyName>Artz-Smart-Pro</AssemblyName>
+    <AssemblyTitle>Artz Smart Pro</AssemblyTitle>
+    <Product>Artz Smart Pro</Product>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" GeneratePathProperty="true" />
+  </ItemGroup>
+  <!-- Semua fail disimpan di dalam EXE supaya app kekal satu fail sahaja. -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/lib/net462/Microsoft.Web.WebView2.Core.dll" LogicalName="Microsoft.Web.WebView2.Core" />
+    <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/lib/net462/Microsoft.Web.WebView2.WinForms.dll" LogicalName="Microsoft.Web.WebView2.WinForms" />
+    <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x64/native/WebView2Loader.dll" LogicalName="Loader" />
+    <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/LICENSE.txt" LogicalName="License" />
+    <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/NOTICE.txt" LogicalName="Notices" />
+    <EmbeddedResource Include="../Artz-Smart-Pro.html" LogicalName="App" />
+    <EmbeddedResource Include="self-test.js" LogicalName="Test" />
+    <EmbeddedResource Include="artz-file.ico" LogicalName="FileIcon" />
+  </ItemGroup>
+</Project>

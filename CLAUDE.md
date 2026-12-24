@@ -5,10 +5,11 @@ Editor album foto untuk PC Windows. Balas pemilik repo dalam Bahasa Melayu.
 ## Fail
 
 - `Artz-Smart-Pro.html`: kod penuh app. Semua perubahan dibuat di sini.
-- `Artz-Smart-Pro.exe`: bekas Windows (WebView2) yang menyimpan salinan HTML di atas di dalamnya.
+- `Artz-Smart-Pro.exe`: bekas Windows (WebView2) yang menyimpan salinan HTML di atas di dalamnya. Dibina, jangan ubah sendiri.
+- `windows/`: kod C# bekas itu. `Studio.cs` ialah tetingkap app, `FileType.cs` mendaftar fail `.artz` (ikon dan klik dua kali).
 - `Artz-Smart.html`: versi asal yang ringkas. EXE tidak menggunakannya.
 - `version.json`: versi terkini dan SHA-256 HTML. Ditulis oleh skrip bina, jangan ubah sendiri.
-- `tools/bina-exe.sh`: masukkan HTML terkini ke dalam EXE dan tulis `version.json`.
+- `tools/bina-exe.sh`: bina EXE daripada `windows/` dan HTML terkini, dan tulis `version.json`.
 - `tools/uji.js`: uji halaman di dalam EXE, termasuk kemas kini automatik.
 
 ## Kemas kini automatik
@@ -19,7 +20,7 @@ App di PC membaca `version.json` dari branch `main` setiap kali dibuka. Jika ver
 - Repo mesti kekal public. Jika private, app tidak dapat membaca kemas kini.
 - Jangan tukar nama atau lokasi `version.json` dan `Artz-Smart-Pro.html`. App yang sudah dipasang mencarinya di situ.
 - `artzUpdate.start()` mesti kekal di hujung skrip app. Tanpanya, app menganggap kemas kini itu rosak dan kembali ke versi lama.
-- Hanya HTML dikemas kini. Jika bekas Windows (kod C# dalam EXE) berubah, pengguna perlu muat turun EXE baharu.
+- Hanya HTML dikemas kini. Jika `windows/` berubah, pengguna perlu muat turun EXE baharu sendiri, jadi beritahu pemilik. HTML mesti terus berfungsi dalam EXE lama.
 
 `Artz-Smart-Pro.html` ada baris base64 berjuta aksara (model AI). Cari dengan grep dan baca bahagian kecil sahaja, jangan buka keseluruhan fail.
 

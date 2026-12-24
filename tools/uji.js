@@ -2,7 +2,7 @@
 // EXE tidak boleh dijalankan di Linux, jadi ujian ini meniru bekas WebView2 dan pelayan kemas kini.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), crypto = require('crypto')
 const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f))
-const APP = 'https://artzsmart.invalid/index.html', FEED = 'https://raw.githubusercontent.com/Firdauspeace/Artz-Smart-Pro/main/'
+const APP = 'https://artzsmart.invalid/index.html', OPEN = 'https://artzsmart.invalid/open', FEED = 'https://raw.githubusercontent.com/Firdauspeace/Artz-Smart-Pro/main/'
 const sha = b => crypto.createHash('sha256').update(b).digest('hex')
 
 // Sumber dalam EXE disimpan sebagai panjang 4 bait + isi.
@@ -16,10 +16,15 @@ const feedOf = (version, html, hash = sha(html)) => ({ version, html, hash })
 const broken = s => s.replace("const $=id=>document.getElementById(id)", 'const $=id=>(((')
 
 async function open(browser, embedded = page) {
-  const context = await browser.newContext(), env = { embedded, feed: null, downloads: 0, errors: [] }
+  const context = await browser.newContext(), env = { embedded, feed: null, project: undefined, downloads: 0, errors: [] }
   await context.route('**/*', r => {
     const url = r.request().url()
     if (url === APP && r.request().resourceType() === 'document') return r.fulfill({ contentType: 'text/html; charset=utf-8', body: env.embedded })
+    // Seperti OpenProject dalam windows/Studio.cs: fail dihantar sekali sahaja. undefined = EXE lama tanpa fungsi ini.
+    if (url === OPEN && env.project !== undefined) {
+      const p = env.project; env.project = null
+      return r.fulfill(p ? { status: p.body ? 200 : 500, headers: { 'x-name': encodeURIComponent(p.name) }, contentType: 'application/octet-stream', body: p.body ?? '' } : { status: 204 })
+    }
     const headers = { 'access-control-allow-origin': '*' }
     if (env.feed && url.startsWith(FEED + 'version.json')) return r.fulfill({ headers, body: JSON.stringify({ version: env.feed.version, sha256: env.feed.hash }) })
     if (env.feed && url.startsWith(FEED + 'Artz-Smart-Pro.html')) { env.downloads++; return r.fulfill({ headers, body: env.feed.html }) }
@@ -30,6 +35,7 @@ async function open(browser, embedded = page) {
     await env.page?.close()
     env.page = await context.newPage()
     env.page.on('pageerror', e => env.errors.push(String(e)))
+    if (env.dialogs) env.page.on('dialog', d => { env.dialogs.push(d.message()); d.accept() })
     await env.page.goto(APP)
     return env.page
   }
@@ -94,6 +100,25 @@ const tests = {
     const e = await open(b); e.feed = feedOf('90.1.0', make('90.1.0')); await e.launch(); await e.ready('90.1.0')
     await e.page.evaluate(() => { const s = JSON.parse(localStorage.artzUpdate); s.tries = 2; localStorage.artzUpdate = JSON.stringify(s) })
     await e.launch(); await e.version(current); await e.settled(); equal(e.downloads, 1)
+  },
+  'klik dua kali fail .artz: projek dibuka sekali sahaja': async b => {
+    const e = await open(b); e.project = null; await e.launch(); await e.version(current); await e.selfTest()
+    const body = Buffer.from(await e.page.evaluate(async () => { document.getElementById('name').value = 'Kahwin Ali & Siti'; return [...new Uint8Array(await project().arrayBuffer())] }))
+    const opened = () => e.page.waitForFunction(() => assets.length === 6 && !document.getElementById('studio').hidden && document.getElementById('name').value === 'Kahwin Ali & Siti' && !document.querySelector('dialog[open]'), null, { timeout: 15000 })
+    e.project = { name: 'Album Ali & Siti é.artz', body }; await e.launch(); await opened()
+    equal(await e.page.evaluate(() => recentProjects[0].name), 'Album Ali & Siti é.artz'); equal(await e.page.evaluate(() => dirty), false)
+    await e.page.evaluate(() => { newProject() }); await e.version(current); await e.settled(); equal(await e.page.evaluate(() => assets.length), 0)
+    // Semasa kemas kini yang sudah dimuat turun sedang dipasang, projek tetap dibuka.
+    e.feed = feedOf('90.1.0', make('90.1.0')); await e.launch(); await e.ready('90.1.0')
+    e.project = { name: 'a.artz', body }; await e.launch(); await e.version('90.1.0'); await opened(); equal(e.errors.join(), '')
+  },
+  'klik dua kali fail yang rosak: mesej jelas, app masih boleh digunakan': async b => {
+    const e = await open(b), said = []
+    for (const body of [Buffer.from('bukan projek'), null]) {
+      e.project = { name: 'rosak.artz', body }; await e.page.close(); e.page = null
+      e.dialogs = said; await e.launch(); await e.version(current); await e.settled(); await e.page.waitForFunction(() => !document.querySelector('dialog[open]'))
+    }
+    equal(said.length, 2); said.forEach(m => has(m, 'Gagal.')); await e.selfTest()
   },
   'EXE lebih baharu daripada kemas kini tersimpan: guna EXE': async b => {
     const e = await open(b); e.feed = feedOf('90.1.0', make('90.1.0')); await e.launch(); await e.ready('90.1.0')
