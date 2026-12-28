@@ -1,0 +1,7 @@
+{
+  "name": "artz-smart-pro",
+  "productName": "Artz Smart Pro",
+  "version": "0.0.0",
+  "private": true,
+  "main": "main.js"
+}

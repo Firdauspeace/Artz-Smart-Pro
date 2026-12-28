@@ -1,0 +1,13 @@
+CARA PASANG ARTZ SMART PRO DI MAC
+Perlu macOS 13 (Ventura) atau lebih baharu.
+
+1. Seret "Artz Smart Pro" ke folder "Applications" dalam tetingkap ini.
+2. Buka folder Applications dan klik dua kali "Artz Smart Pro".
+3. Kali pertama sahaja, Mac akan menyekatnya. Tekan "Done".
+   Jangan tekan "Move to Trash".
+4. Buka System Settings > Privacy & Security, skrol ke bawah,
+   dan tekan "Open Anyway" di sebelah "Artz Smart Pro".
+5. Masukkan kata laluan Mac, kemudian tekan "Open Anyway" sekali lagi.
+
+Selepas itu app dibuka seperti biasa.
+Kemas kini masuk sendiri apabila ada internet.

@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"><title>Artz Smart Pro</title>
+<style>
+body{margin:0;padding:22px;font:14px -apple-system,Arial,sans-serif;color:#111722;background:#fff}
+label{display:block;font-weight:600;margin-bottom:10px}input{box-sizing:border-box;width:100%;font:inherit;padding:9px 11px;border:1px solid #c5cedb;border-radius:8px}
+input:focus{outline:2px solid #165cf5;border-color:transparent}div{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+button{font:inherit;padding:8px 18px;border:1px solid #c5cedb;border-radius:8px;background:#fff}button.ok{background:#165cf5;border-color:#165cf5;color:#fff;font-weight:600}
+</style>
+<form><label for="t"></label><input id="t" autocomplete="off"><div><button type="button">Cancel</button><button class="ok">OK</button></div></form>
+<script>
+const q=new URLSearchParams(location.search),t=document.querySelector('input')
+document.querySelector('label').textContent=q.get('message');t.value=q.get('value');t.select();t.focus()
+document.querySelector('form').onsubmit=e=>{e.preventDefault();reply(t.value)}
+document.querySelector('button').onclick=()=>reply(null)
+onkeydown=e=>{if(e.key==='Escape')reply(null)}
+</script>
